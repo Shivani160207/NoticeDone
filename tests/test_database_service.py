@@ -1,0 +1,201 @@
+
+import unittest
+import tempfile
+import os
+
+from backend.services.database_service import DatabaseService
+
+
+class TestDatabaseService(unittest.TestCase):
+
+    def setUp(self):
+        self.temp_directory = tempfile.TemporaryDirectory()
+
+        database_path = os.path.join(
+            self.temp_directory.name,
+            "test.db"
+        )
+
+        self.database = DatabaseService(database_path)
+
+        self.document_id = self.database.save_document(
+            filename="internship_notice.pdf",
+            extracted_text="Submit your application by 29 December.",
+            document_type="internship application",
+            document_title="Internship Notice"
+        )
+
+    def tearDown(self):
+        self.temp_directory.cleanup()
+
+    def test_document_saved(self):
+        self.assertTrue(self.document_id)
+
+    def test_save_and_retrieve_obligations(self):
+        obligations = [{
+            "title": "Submit application",
+            "description": "Complete the online form.",
+            "deadline": "2026-12-29",
+            "deadline_text": "29 December 2026",
+            "priority": "high",
+            "effective_priority": "high",
+            "urgency": "upcoming",
+            "days_remaining": 4,
+            "required_actions": ["Complete form"],
+            "dependencies": [],
+            "source_evidence": "Submit your application by 29 December.",
+            "confidence": 1.0
+        }]
+
+        saved_ids = self.database.save_obligations(
+            self.document_id,
+            obligations
+        )
+
+        results = self.database.get_obligations(
+            self.document_id
+        )
+
+        self.assertEqual(len(saved_ids), 1)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["title"],
+            "Submit application"
+        )
+        self.assertEqual(
+            results[0]["required_actions"],
+            ["Complete form"]
+        )
+
+    def test_update_obligation_status(self):
+        saved_ids = self.database.save_obligations(
+            self.document_id,
+            [{
+                "title": "Submit application",
+                "priority": "high"
+            }]
+        )
+
+        updated = self.database.update_obligation_status(
+            saved_ids[0],
+            "completed"
+        )
+
+        self.assertTrue(updated)
+
+        results = self.database.get_obligations(
+            self.document_id
+        )
+
+        self.assertEqual(results[0]["status"], "completed")
+
+    def test_invalid_status_rejected(self):
+        with self.assertRaises(ValueError):
+            self.database.update_obligation_status(
+                "unknown-id",
+                "finished"
+            )
+
+    def test_nonexistent_document_rejected(self):
+        with self.assertRaises(ValueError):
+            self.database.save_obligations(
+                "nonexistent-document",
+                [{
+                    "title": "Test task",
+                    "priority": "high"
+                }]
+            )
+
+    def test_retrieve_document(self):
+        document = self.database.get_document(
+            self.document_id
+        )
+
+        self.assertIsNotNone(document)
+
+        self.assertEqual(
+            document["filename"],
+            "internship_notice.pdf"
+        )
+
+        self.assertEqual(
+            document["document_title"],
+            "Internship Notice"
+        )
+
+        self.assertIn(
+            "29 December",
+            document["extracted_text"]
+        )
+
+    def test_nonexistent_document_returns_none(self):
+        document = self.database.get_document(
+            "nonexistent-id"
+        )
+
+        self.assertIsNone(document)
+
+    
+    def test_accept_obligation(self):
+        ids = self.database.save_obligations(
+            self.document_id,
+            [{"title": "Submit application", "priority": "high"}]
+        )
+
+        result = self.database.update_review_status(
+            ids[0], "accepted"
+        )
+
+        self.assertTrue(result)
+        self.assertEqual(
+            self.database.get_obligation(ids[0])["review_status"],
+            "accepted"
+        )
+
+    def test_reject_obligation(self):
+        ids = self.database.save_obligations(
+            self.document_id,
+            [{"title": "Attend event", "priority": "medium"}]
+        )
+
+        result = self.database.update_review_status(
+            ids[0], "rejected"
+        )
+
+        self.assertTrue(result)
+        self.assertEqual(
+            self.database.get_obligation(ids[0])["review_status"],
+            "rejected"
+        )
+
+    def test_edit_obligation(self):
+        ids = self.database.save_obligations(
+            self.document_id,
+            [{"title": "Old title", "priority": "low"}]
+        )
+
+        result = self.database.update_obligation(
+            ids[0],
+            {
+                "title": "Updated title",
+                "priority": "high"
+            }
+        )
+
+        self.assertTrue(result)
+
+        obligation = self.database.get_obligation(ids[0])
+
+        self.assertEqual(obligation["title"], "Updated title")
+        self.assertEqual(obligation["priority"], "high")
+
+    def test_invalid_review_status(self):
+        with self.assertRaises(ValueError):
+            self.database.update_review_status(
+                "unknown-id", "approved"
+            )
+
+
+
+if __name__ == "__main__":
+    unittest.main()
