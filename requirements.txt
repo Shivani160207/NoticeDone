@@ -1,0 +1,5 @@
+Flask
+sarvamai
+python-dotenv
+Pillow
+PyMuPDF
