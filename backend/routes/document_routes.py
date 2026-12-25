@@ -1,4 +1,5 @@
 import os
+import uuid
 
 from flask import Blueprint, request, jsonify, current_app
 from werkzeug.utils import secure_filename
@@ -45,7 +46,17 @@ def upload_document():
             "error": "Unsupported file format"
         }), 400
 
-    filename = secure_filename(file.filename)
+    original_filename = secure_filename(file.filename)
+
+    if not original_filename:
+        return jsonify({
+            "success": False,
+            "error": "Invalid filename"
+        }), 400
+
+    extension = original_filename.rsplit(".", 1)[1].lower()
+
+    filename = f"{uuid.uuid4().hex}.{extension}"
 
     upload_folder = current_app.config["UPLOAD_FOLDER"]
 
@@ -74,15 +85,14 @@ def upload_document():
             "data": result
         }), 200
 
-    except Exception as error:
-
+    except Exception:
         current_app.logger.exception(
             "Document processing error"
         )
 
         return jsonify({
             "success": False,
-            "error": str(error)
+            "error": "Document processing failed. Please try again."
         }), 500
 
     finally:
