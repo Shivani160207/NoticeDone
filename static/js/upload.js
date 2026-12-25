@@ -162,6 +162,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function renderDocuments() {
+            if (window.NoticeDoneExtraction) {
+        window.NoticeDoneExtraction.reset();
+    }
         fileList.replaceChildren();
 
         fileCount.textContent = documents.length
@@ -349,15 +352,19 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    analyseButton.addEventListener("click", () => {
-        if (!documents.length) return;
+    
+analyseButton.addEventListener("click", () => {
+    if (!documents.length) return;
 
+    if (window.NoticeDoneExtraction) {
+        window.NoticeDoneExtraction.start();
+    } else {
         if (typeof showToast === "function") {
-            showToast(
-                "Documents ready. AI extraction will be connected in the next phase."
-            );
+            showToast("Extraction workspace is unavailable.");
         }
-    });
+    }
+});
+
 
     renderDocuments();
 });

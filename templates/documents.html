@@ -127,12 +127,281 @@
     </button>
 </section>
 
+<!-- ==================================
+     EVIDENCE-BACKED EXTRACTION WORKSPACE
+     ================================== -->
+
+<section id="extraction-workspace"
+         class="extraction-workspace"
+         aria-live="polite"
+         hidden>
+
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">
+                DOCUMENT INTELLIGENCE
+            </span>
+
+            <h1>Review your obligations.</h1>
+
+            <p>
+                Understand what needs to be done and why.
+            </p>
+        </div>
+
+        <span class="demo-badge">
+            <i data-lucide="flask-conical"></i>
+            Demo data
+        </span>
+    </div>
+
+    <div class="extraction-demo-notice">
+        <i data-lucide="info"></i>
+        <p>
+            These are illustrative results for interface testing.
+            Your uploaded documents have not been analysed by AI.
+        </p>
+    </div>
+
+    <!-- Analysis loading state -->
+
+    <section id="analysis-loading"
+             class="panel analysis-loading"
+             hidden>
+
+        <div class="analysis-spinner"></div>
+
+        <h2>Preparing your obligations...</h2>
+
+        <p id="analysis-stage">
+            Preparing demonstration results.
+        </p>
+
+        <div class="analysis-progress">
+            <div id="analysis-progress-bar"></div>
+        </div>
+
+    </section>
+
+    <!-- Analysis error state -->
+
+    <section id="analysis-error"
+             class="panel analysis-error"
+             role="alert"
+             hidden>
+
+        <i data-lucide="alert-circle"></i>
+
+        <h2>Something went wrong.</h2>
+
+        <p id="analysis-error-message">
+            Unable to prepare the results.
+        </p>
+
+        <button id="retry-analysis"
+                class="outline-button"
+                type="button">
+            <i data-lucide="refresh-cw"></i>
+            Try again
+        </button>
+
+    </section>
+
+    <!-- Extraction results -->
+
+    <div id="extraction-results" hidden>
+
+        <div class="extraction-stats">
+
+            <article class="panel extraction-stat">
+                <i data-lucide="layers"></i>
+                <p>Extracted obligations</p>
+                <strong id="extracted-count">0</strong>
+            </article>
+
+            <article class="panel extraction-stat">
+                <i data-lucide="calendar-clock"></i>
+                <p>Identified deadlines</p>
+                <strong id="deadline-count">0</strong>
+            </article>
+
+            <article class="panel extraction-stat">
+                <i data-lucide="alert-circle"></i>
+                <p>Needs review</p>
+                <strong id="review-count">0</strong>
+            </article>
+
+            <article class="panel extraction-stat">
+                <i data-lucide="check-circle"></i>
+                <p>Accepted obligations</p>
+                <strong id="accepted-count">0</strong>
+            </article>
+
+        </div>
+
+        <!-- Review toolbar -->
+
+        <section class="panel review-toolbar">
+
+            <div>
+                <h2>Extracted obligations</h2>
+
+                <p>
+                    Review each obligation and its source
+                    evidence before accepting it.
+                </p>
+            </div>
+
+            <div class="review-filters">
+
+                <label for="obligation-filter">
+                    Filter obligations
+                </label>
+
+                <select id="obligation-filter">
+                    <option value="all">All obligations</option>
+                    <option value="pending">Pending review</option>
+                    <option value="accepted">Accepted</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+
+            </div>
+
+        </section>
+
+        <!-- Dynamic obligation cards -->
+
+        <div id="obligation-cards"
+             class="obligation-cards">
+        </div>
+
+        <!-- Review completion -->
+
+        <section class="panel review-summary">
+
+            <div>
+                <span class="eyebrow">
+                    FROM NOTICE TO ACTION
+                </span>
+
+                <h2>Ready to move forward?</h2>
+
+                <p id="review-summary-text">
+                    Review and accept obligations to continue.
+                </p>
+            </div>
+
+            <button id="confirm-obligations"
+                    class="primary-button"
+                    type="button"
+                    disabled>
+
+                <i data-lucide="check-check"></i>
+                Confirm obligations
+
+            </button>
+
+        </section>
+
+    </div>
+
+</section>
+
+<!-- Edit obligation dialog -->
+
+<dialog id="edit-obligation-dialog"
+        class="edit-obligation-dialog">
+
+    <form id="edit-obligation-form">
+
+        <div class="panel-heading">
+            <div>
+                <h2>Edit obligation</h2>
+                <p>Correct the details before accepting.</p>
+            </div>
+
+            <button id="close-edit-dialog"
+                    class="outline-button"
+                    type="button"
+                    aria-label="Close edit dialog">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+
+        <input type="hidden" id="edit-obligation-id">
+
+        <div class="form-field">
+            <label for="edit-obligation-title">
+                Obligation title
+            </label>
+
+            <input type="text"
+                   id="edit-obligation-title"
+                   required
+                   maxlength="200">
+        </div>
+
+        <div class="form-field">
+            <label for="edit-obligation-description">
+                Description
+            </label>
+
+            <textarea id="edit-obligation-description"
+                      rows="4"></textarea>
+        </div>
+
+        <div class="form-field">
+            <label for="edit-obligation-deadline">
+                Deadline
+            </label>
+
+            <input type="date"
+                   id="edit-obligation-deadline">
+        </div>
+
+        <div class="form-field">
+            <label for="edit-obligation-priority">
+                Priority
+            </label>
+
+            <select id="edit-obligation-priority">
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+            </select>
+        </div>
+
+        <div class="dialog-actions">
+
+            <button id="cancel-edit"
+                    class="outline-button"
+                    type="button">
+                Cancel
+            </button>
+
+            <button class="primary-button"
+                    type="submit">
+                <i data-lucide="save"></i>
+                Save changes
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
 <footer class="page-footer">
     NoticeDone — From Notice to Action. From Action to Done.
 </footer>
 
+
 <script src="{{ url_for('static', filename='js/upload.js') }}"
         defer></script>
 
+<script src="{{ url_for('static', filename='js/extraction.js') }}"
+        defer></script>
+
 {% endblock %}
+
 

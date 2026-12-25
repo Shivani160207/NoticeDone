@@ -1,0 +1,507 @@
+
+document.addEventListener("DOMContentLoaded", () => {
+    const $ = id => document.getElementById(id);
+
+    const workspace = $("extraction-workspace");
+    const loading = $("analysis-loading");
+    const results = $("extraction-results");
+    const errorPanel = $("analysis-error");
+    const cards = $("obligation-cards");
+    const filter = $("obligation-filter");
+    const confirmButton = $("confirm-obligations");
+    const analyseButton = $("analyse-button");
+    const dialog = $("edit-obligation-dialog");
+
+    if (!workspace || !analyseButton) return;
+
+    let obligations = [];
+    let analysing = false;
+    let generation = 0;
+
+    const demoData = [
+        {
+            id: "demo-1",
+            title: "Submit scholarship application",
+            description:
+                "Complete the scholarship application and attach the required supporting documents.",
+            source: "Sample scholarship notification",
+            page: 2,
+            deadline: "2026-12-30",
+            priority: "high",
+            eligibility: "Currently enrolled students.",
+            requirements: [
+                "Student identity card",
+                "Income certificate",
+                "Academic records"
+            ],
+            evidence:
+                "Eligible students must submit the completed application with their student identity card, income certificate and academic records by 30 December 2026.",
+            status: "pending"
+        },
+        {
+            id: "demo-2",
+            title: "Register for internship opportunity",
+            description:
+                "Complete the internship registration form and prepare an updated resume.",
+            source: "Sample internship notice",
+            page: 1,
+            deadline: "2026-12-29",
+            priority: "high",
+            eligibility: "Third-year and final-year students.",
+            requirements: [
+                "Updated resume",
+                "College registration number",
+                "Completed registration form"
+            ],
+            evidence:
+                "Third-year and final-year students must register with an updated resume and college registration number before 29 December 2026.",
+            status: "pending"
+        },
+        {
+            id: "demo-3",
+            title: "Prepare examination study plan",
+            description:
+                "Review the examination timetable and organize subject-wise preparation.",
+            source: "Sample examination timetable",
+            page: 1,
+            deadline: "",
+            priority: "medium",
+            eligibility: "Students appearing for examinations.",
+            requirements: [
+                "Examination timetable",
+                "Subject syllabus",
+                "Study materials"
+            ],
+            evidence:
+                "Students are advised to review the examination schedule and prepare according to their respective subject requirements.",
+            status: "pending"
+        }
+    ];
+
+    function refreshIcons() {
+        if (window.lucide) {
+            window.lucide.createIcons();
+        }
+    }
+
+    function escapeHTML(value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function notify(message) {
+        if (typeof showToast === "function") {
+            showToast(message);
+        } else {
+            window.alert(message);
+        }
+    }
+
+    function formatDate(date) {
+        if (!date) return "Not specified";
+
+        return new Date(date + "T00:00:00")
+            .toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            });
+    }
+
+    function capitalize(value) {
+        return value.charAt(0).toUpperCase() +
+            value.slice(1);
+    }
+
+    function delay(ms) {
+        return new Promise(resolve =>
+            setTimeout(resolve, ms)
+        );
+    }
+
+    function updateStats() {
+        const accepted = obligations.filter(
+            item => item.status === "accepted"
+        ).length;
+
+        const pending = obligations.filter(
+            item => item.status === "pending"
+        ).length;
+
+        const rejected = obligations.filter(
+            item => item.status === "rejected"
+        ).length;
+
+        $("extracted-count").textContent =
+            obligations.length;
+
+        $("deadline-count").textContent =
+            obligations.filter(item => item.deadline).length;
+
+        $("review-count").textContent = pending;
+        $("accepted-count").textContent = accepted;
+
+        $("review-summary-text").textContent =
+            `${accepted} accepted · ${pending} pending · ` +
+            `${rejected} rejected.`;
+
+        confirmButton.disabled =
+            accepted === 0 || pending > 0;
+    }
+
+    function renderCards() {
+        const selectedFilter = filter.value;
+
+        const visible = obligations.filter(item =>
+            selectedFilter === "all" ||
+            item.status === selectedFilter
+        );
+
+        if (!visible.length) {
+            cards.innerHTML = `
+                <section class="panel obligation-empty">
+                    <div class="empty-state">
+                        <i data-lucide="inbox"></i>
+                        <h3>No matching obligations</h3>
+                        <p>Try selecting another filter.</p>
+                    </div>
+                </section>
+            `;
+
+            updateStats();
+            refreshIcons();
+            return;
+        }
+
+        cards.innerHTML = visible.map(item => `
+            <article class="obligation-card
+                ${escapeHTML(item.status)}">
+
+                <div class="obligation-card-header">
+
+                    <span class="obligation-source">
+                        <i data-lucide="file-text"></i>
+                        ${escapeHTML(item.source)}
+                        · Page ${escapeHTML(item.page)}
+                    </span>
+
+                    <span class="priority-badge
+                        priority-${escapeHTML(item.priority)}">
+                        ${escapeHTML(capitalize(item.priority))}
+                        priority
+                    </span>
+
+                </div>
+
+                <h3>${escapeHTML(item.title)}</h3>
+
+                <p class="obligation-description">
+                    ${escapeHTML(item.description)}
+                </p>
+
+                <div class="obligation-meta">
+
+                    <span class="obligation-meta-item">
+                        <i data-lucide="calendar"></i>
+                        ${escapeHTML(formatDate(item.deadline))}
+                    </span>
+
+                    <span class="review-status
+                        status-${escapeHTML(item.status)}">
+                        ${escapeHTML(capitalize(item.status))}
+                    </span>
+
+                </div>
+
+                <div class="obligation-details">
+                    <h4>Eligibility</h4>
+                    <p>${escapeHTML(item.eligibility)}</p>
+                </div>
+
+                <div class="obligation-details">
+                    <h4>Requirements</h4>
+
+                    <ul>
+                        ${item.requirements.map(requirement =>
+                            `<li>${escapeHTML(requirement)}</li>`
+                        ).join("")}
+                    </ul>
+                </div>
+
+                <div class="evidence-box">
+
+                    <div class="evidence-heading">
+                        <i data-lucide="scan-text"></i>
+                        Illustrative source evidence
+                    </div>
+
+                    <blockquote class="evidence-quote">
+                        “${escapeHTML(item.evidence)}”
+                    </blockquote>
+
+                    <span class="evidence-reference">
+                        Fictional sample document ·
+                        Page ${escapeHTML(item.page)}
+                    </span>
+
+                </div>
+
+                <div class="obligation-actions">
+
+                    <button type="button"
+                        class="primary-button"
+                        data-action="accept"
+                        data-id="${escapeHTML(item.id)}"
+                        ${item.status === "accepted"
+                            ? "disabled" : ""}>
+
+                        <i data-lucide="check"></i>
+                        Accept
+
+                    </button>
+
+                    <button type="button"
+                        class="outline-button"
+                        data-action="edit"
+                        data-id="${escapeHTML(item.id)}">
+
+                        <i data-lucide="pencil"></i>
+                        Edit
+
+                    </button>
+
+                    <button type="button"
+                        class="reject-button"
+                        data-action="reject"
+                        data-id="${escapeHTML(item.id)}"
+                        ${item.status === "rejected"
+                            ? "disabled" : ""}>
+
+                        <i data-lucide="x"></i>
+                        Reject
+
+                    </button>
+
+                </div>
+
+            </article>
+        `).join("");
+
+        updateStats();
+        refreshIcons();
+    }
+
+    async function startAnalysis() {
+        if (analysing || analyseButton.disabled) return;
+
+        analysing = true;
+        const currentGeneration = ++generation;
+
+        analyseButton.disabled = true;
+        workspace.hidden = false;
+        loading.hidden = false;
+        results.hidden = true;
+        errorPanel.hidden = true;
+
+        obligations = [];
+
+        $("analysis-progress-bar").style.width = "0%";
+
+        workspace.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+        const stages = [
+            ["Preparing demonstration workspace...", 25],
+            ["Loading sample obligations...", 50],
+            ["Preparing illustrative source evidence...", 75],
+            ["Organizing review cards...", 100]
+        ];
+
+        try {
+            for (const [message, progress] of stages) {
+                if (currentGeneration !== generation) return;
+
+                $("analysis-stage").textContent = message;
+
+                $("analysis-progress-bar").style.width =
+                    progress + "%";
+
+                await delay(650);
+            }
+
+            if (currentGeneration !== generation) return;
+
+            obligations = structuredClone(demoData);
+
+            filter.value = "all";
+
+            loading.hidden = true;
+            results.hidden = false;
+
+            renderCards();
+
+        } catch (error) {
+            if (currentGeneration !== generation) return;
+
+            loading.hidden = true;
+            errorPanel.hidden = false;
+
+            $("analysis-error-message").textContent =
+                "Unable to prepare demonstration results.";
+
+            console.error(error);
+
+        } finally {
+            if (currentGeneration === generation) {
+                analysing = false;
+                analyseButton.disabled = false;
+            }
+        }
+    }
+
+    function openEditor(item) {
+        $("edit-obligation-id").value = item.id;
+        $("edit-obligation-title").value = item.title;
+
+        $("edit-obligation-description").value =
+            item.description;
+
+        $("edit-obligation-deadline").value =
+            item.deadline;
+
+        $("edit-obligation-priority").value =
+            item.priority;
+
+        dialog.showModal();
+    }
+
+    cards.addEventListener("click", event => {
+        const button = event.target.closest(
+            "button[data-action]"
+        );
+
+        if (!button) return;
+
+        const item = obligations.find(
+            entry => entry.id === button.dataset.id
+        );
+
+        if (!item) return;
+
+        switch (button.dataset.action) {
+            case "accept":
+                item.status = "accepted";
+                renderCards();
+                notify("Demonstration obligation accepted.");
+                break;
+
+            case "reject":
+                item.status = "rejected";
+                renderCards();
+                notify("Demonstration obligation rejected.");
+                break;
+
+            case "edit":
+                openEditor(item);
+                break;
+        }
+    });
+
+    $("edit-obligation-form").addEventListener(
+        "submit", event => {
+
+            event.preventDefault();
+
+            const item = obligations.find(entry =>
+                entry.id === $("edit-obligation-id").value
+            );
+
+            if (!item) return;
+
+            const title =
+                $("edit-obligation-title").value.trim();
+
+            if (!title) {
+                notify("Please enter an obligation title.");
+                return;
+            }
+
+            item.title = title;
+
+            item.description =
+                $("edit-obligation-description").value.trim();
+
+            item.deadline =
+                $("edit-obligation-deadline").value;
+
+            item.priority =
+                $("edit-obligation-priority").value;
+
+            item.status = "pending";
+
+            dialog.close();
+            renderCards();
+
+            notify("Changes saved. Please review again.");
+        }
+    );
+
+    $("close-edit-dialog").addEventListener(
+        "click", () => dialog.close()
+    );
+
+    $("cancel-edit").addEventListener(
+        "click", () => dialog.close()
+    );
+
+    filter.addEventListener("change", renderCards);
+
+    $("retry-analysis").addEventListener(
+        "click", startAnalysis
+    );
+
+    confirmButton.addEventListener("click", () => {
+        const accepted = obligations.filter(
+            item => item.status === "accepted"
+        );
+
+        if (!accepted.length ||
+            obligations.some(item => item.status === "pending")) {
+            return;
+        }
+
+        notify(
+            `${accepted.length} demonstration obligation(s) ` +
+            "confirmed. No real tasks have been created."
+        );
+    });
+
+    window.NoticeDoneExtraction = {
+        start: startAnalysis,
+
+        reset() {
+            generation++;
+            analysing = false;
+            obligations = [];
+
+            workspace.hidden = true;
+            loading.hidden = true;
+            results.hidden = true;
+            errorPanel.hidden = true;
+
+            cards.replaceChildren();
+
+            if (dialog.open) dialog.close();
+
+            updateStats();
+        }
+    };
+
+    refreshIcons();
+});
