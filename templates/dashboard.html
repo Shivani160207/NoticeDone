@@ -1,0 +1,157 @@
+
+{% extends "base.html" %}
+
+{% block title %}Overview | NoticeDone{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Less overwhelm.<br>More done.</h1>
+        <p>Turn important information into meaningful action.</p>
+    </div>
+
+    <a href="/documents" class="primary-button">
+        <i data-lucide="upload"></i>
+        Upload notice
+    </a>
+</section>
+
+<section class="recommendation">
+    <div>
+        <span class="eyebrow">✦ YOUR NEXT BEST ACTION</span>
+        <h2>Prepare your scholarship documents.</h2>
+        <p>Completing this unlocks your scholarship application.</p>
+        <a href="#action-queue" class="secondary-button">
+            View action queue
+            <i data-lucide="arrow-right"></i>
+        </a>
+    </div>
+
+    <div class="hero-icon">
+        <i data-lucide="clipboard-check"></i>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <article class="stat-card">
+        <i data-lucide="layers"></i>
+        <p>Total obligations</p>
+        <strong id="total-count">0</strong>
+    </article>
+
+    <article class="stat-card">
+        <i data-lucide="clock"></i>
+        <p>Due soon</p>
+        <strong id="due-count">0</strong>
+    </article>
+
+    <article class="stat-card attention">
+        <i data-lucide="alert-circle"></i>
+        <p>Needs attention</p>
+        <strong id="attention-count">0</strong>
+    </article>
+
+    <article class="stat-card completed">
+        <i data-lucide="check-circle"></i>
+        <p>Completed</p>
+        <strong id="completed-count">0</strong>
+    </article>
+</section>
+
+<div class="dashboard-grid">
+
+    <section class="panel" id="action-queue">
+        <div class="panel-heading">
+            <div>
+                <h2>Your action queue</h2>
+                <p>One step at a time.</p>
+            </div>
+            <i data-lucide="list-checks"></i>
+        </div>
+
+        <div id="task-list"></div>
+
+        <div class="progress-section">
+            <div class="progress-heading">
+                <span>Completion progress</span>
+                <strong id="progress-label">0%</strong>
+            </div>
+
+            <div class="progress-track">
+                <div id="progress-fill"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Intelligence insights</h2>
+                <p>Sample AI recommendations</p>
+            </div>
+            <i data-lucide="sparkles"></i>
+        </div>
+
+        <div class="insight warning">
+            <i data-lucide="alert-triangle"></i>
+            <div>
+                <h3>Deadline conflict</h3>
+                <p>Scholarship submission and internship registration require attention on the same day.</p>
+                <button data-module="Intelligence graph">
+                    Review conflict →
+                </button>
+            </div>
+        </div>
+
+        <div class="insight positive">
+            <i data-lucide="link"></i>
+            <div>
+                <h3>Shared requirement</h3>
+                <p>Your academic documents may be reused across multiple applications.</p>
+            </div>
+        </div>
+
+        <button class="voice-card" data-module="Voice assistant">
+            <i data-lucide="mic"></i>
+            <span>
+                <strong>Ask NoticeDone</strong>
+                <small>Speak in your preferred language.</small>
+            </span>
+            <i data-lucide="arrow-up-right"></i>
+        </button>
+    </section>
+
+</div>
+
+<section class="panel recent-panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Recent documents</h2>
+            <p>Your information, organized.</p>
+        </div>
+        <a href="/documents">View documents →</a>
+    </div>
+
+    <div class="document-grid">
+        {% for name, category in [
+            ("Internship notice", "Career"),
+            ("Scholarship notification", "Finance"),
+            ("Examination timetable", "Academic")
+        ] %}
+        <article class="document-card">
+            <i data-lucide="file-text"></i>
+            <div>
+                <h3>{{ name }}</h3>
+                <p>{{ category }} · Sample document</p>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<footer class="page-footer">
+    NoticeDone — From Notice to Action. From Action to Done.
+</footer>
+
+{% endblock %}

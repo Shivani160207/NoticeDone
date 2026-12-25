@@ -1,0 +1,75 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}NoticeDone{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+    <aside class="sidebar" id="sidebar">
+        <a href="/" class="brand">notice<span>done.</span></a>
+        <p class="tagline">FROM NOTICE TO ACTION.</p>
+
+        <p class="nav-label">WORKSPACE</p>
+
+        <nav>
+            <a href="/" class="{{ 'active' if request.path == '/' else '' }}">
+                <i data-lucide="layout-dashboard"></i> Overview
+            </a>
+            <a href="/documents" class="{{ 'active' if request.path == '/documents' else '' }}">
+                <i data-lucide="files"></i> Documents
+            </a>
+            <button data-module="Obligations">
+                <i data-lucide="list-checks"></i> My obligations
+            </button>
+            <button data-module="Intelligence graph">
+                <i data-lucide="network"></i> Intelligence graph
+            </button>
+            <button data-module="Smart planner">
+                <i data-lucide="calendar-days"></i> Smart planner
+            </button>
+
+            <p class="nav-label">AI & AUTOMATION</p>
+
+            <button data-module="Voice assistant">
+                <i data-lucide="mic"></i> Voice assistant
+            </button>
+            <button data-module="Approvals">
+                <i data-lucide="shield-check"></i> Approvals
+            </button>
+            <button data-module="Integrations">
+                <i data-lucide="plug"></i> Integrations
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <span class="status-dot"></span>
+            Powered by Sarvam AI
+            <small>Development preview</small>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <button id="menu-toggle" class="icon-button"
+                    aria-label="Toggle navigation">
+                <i data-lucide="menu"></i>
+            </button>
+
+            <span class="eyebrow">YOUR PERSONAL ACTION SPACE</span>
+
+            <span class="demo-label">Demo mode</span>
+        </header>
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
