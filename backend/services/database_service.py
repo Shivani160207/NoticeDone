@@ -3,7 +3,8 @@ import json
 import sqlite3
 from datetime import date
 from pathlib import Path
-
+import uuid
+from contextlib import contextmanager
 
 class DatabaseService:
     def __init__(self, database_path):
@@ -11,10 +12,21 @@ class DatabaseService:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.initialize_database()
 
+    @contextmanager
     def get_connection(self):
         connection = sqlite3.connect(self.database_path)
         connection.row_factory = sqlite3.Row
-        return connection
+        connection.execute("PRAGMA foreign_keys = ON")
+
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
 
     def initialize_database(self):
         with self.get_connection() as connection:
@@ -117,12 +129,28 @@ class DatabaseService:
     # --------------------------------------------------
 
     def save_obligations(self, document_id, obligations):
-        with self.get_connection() as connection:
-            for obligation in obligations:
-                obligation_id = obligation.get("obligation_id")
+        saved_ids = []
 
-                if not obligation_id:
-                    continue
+        with self.get_connection() as connection:
+
+            # Confirm that the parent document exists.
+            document = connection.execute("""
+                SELECT document_id
+                FROM documents
+                WHERE document_id = ?
+            """, (document_id,)).fetchone()
+
+            if document is None:
+                raise ValueError(
+                    f"Document not found: {document_id}"
+                )
+
+            for obligation in obligations:
+
+                obligation_id = (
+                    obligation.get("obligation_id")
+                    or str(uuid.uuid4())
+                )
 
                 required_actions = json.dumps(
                     obligation.get("required_actions", [])
@@ -185,7 +213,9 @@ class DatabaseService:
                     obligation.get("status", "pending")
                 ))
 
-            connection.commit()
+                saved_ids.append(obligation_id)
+
+        return saved_ids
 
     def get_obligations(self, document_id):
         with self.get_connection() as connection:
