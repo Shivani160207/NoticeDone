@@ -18,7 +18,12 @@ class TestDatabaseService(unittest.TestCase):
 
         self.database = DatabaseService(database_path)
 
-        self.document_id = self.database.save_document(
+        import uuid
+
+        self.document_id = str(uuid.uuid4())
+
+        self.database.save_document(
+            document_id=self.document_id,
             filename="internship_notice.pdf",
             extracted_text="Submit your application by 29 December.",
             document_type="internship application",

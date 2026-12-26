@@ -22,3 +22,9 @@ uploads/*
 # OS
 .DS_Store
 Thumbs.db
+
+# NoticeDone SQLite database
+instance/*.db
+instance/*.db-journal
+instance/*.db-wal
+instance/*.db-shm

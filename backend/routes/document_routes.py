@@ -1,14 +1,14 @@
+
 import os
 import uuid
-from backend.services.obligation_service import ObligationService
-from backend.services.intelligence_service import IntelligenceService
+
 from flask import Blueprint, request, jsonify, current_app
 from werkzeug.utils import secure_filename
-from backend.services.database_service import DatabaseService
-from backend.services.document_service import DocumentService
 
+from backend.services.document_service import DocumentService
+from backend.services.obligation_service import ObligationService
 from backend.services.intelligence_service import IntelligenceService
-from backend.services.database_service import DatabaseService
+
 
 document_bp = Blueprint(
     "documents",
@@ -17,16 +17,22 @@ document_bp = Blueprint(
 )
 
 
+# --------------------------------------------------
+# FILE VALIDATION
+# --------------------------------------------------
+
 def allowed_file(filename):
+    if "." not in filename:
+        return False
 
     extension = filename.rsplit(".", 1)[-1].lower()
 
-    return (
-        "." in filename
-        and extension in current_app.config["ALLOWED_EXTENSIONS"]
-    )
+    return extension in current_app.config["ALLOWED_EXTENSIONS"]
 
 
+# --------------------------------------------------
+# DOCUMENT UPLOAD
+# --------------------------------------------------
 
 @document_bp.route("/upload", methods=["POST"])
 def upload_document():
@@ -61,13 +67,16 @@ def upload_document():
 
     extension = original_filename.rsplit(".", 1)[1].lower()
 
-    filename = f"{uuid.uuid4().hex}.{extension}"
+    temporary_filename = f"{uuid.uuid4().hex}.{extension}"
 
     upload_folder = current_app.config["UPLOAD_FOLDER"]
 
     os.makedirs(upload_folder, exist_ok=True)
 
-    file_path = os.path.join(upload_folder, filename)
+    file_path = os.path.join(
+        upload_folder,
+        temporary_filename
+    )
 
     try:
         file.save(file_path)
@@ -82,10 +91,14 @@ def upload_document():
             language
         )
 
-        # Step 2: Save document in SQLite.
+        # Step 2: Generate document ID.
+        document_id = str(uuid.uuid4())
+
+        # Step 3: Save document in SQLite.
         database = current_app.extensions["database_service"]
 
-        document_id = database.save_document(
+        database.save_document(
+            document_id=document_id,
             filename=original_filename,
             extracted_text=result["extracted_text"]
         )
@@ -117,6 +130,10 @@ def upload_document():
             os.remove(file_path)
 
 
+# --------------------------------------------------
+# DOCUMENT ANALYSIS
+# --------------------------------------------------
+
 @document_bp.route("/analyze", methods=["POST"])
 def analyze_document():
 
@@ -130,10 +147,12 @@ def analyze_document():
             "error": "Document ID is required"
         }), 400
 
+    document_id = document_id.strip()
+
     try:
-        # Step 1: Retrieve the saved document.
         database = current_app.extensions["database_service"]
 
+        # Step 1: Retrieve saved document.
         document = database.get_document(document_id)
 
         if document is None:
@@ -142,7 +161,7 @@ def analyze_document():
                 "error": "Document not found"
             }), 404
 
-        # Prevent accidental duplicate analysis and storage.
+        # Step 2: Avoid duplicate analysis.
         existing_obligations = database.get_obligations(document_id)
 
         if existing_obligations:
@@ -155,14 +174,14 @@ def analyze_document():
                 }
             }), 200
 
-        # Step 2: Extract obligations using Sarvam 105B.
+        # Step 3: Extract obligations using Sarvam 105B.
         obligation_service = ObligationService()
 
         result = obligation_service.extract_obligations(
             document["extracted_text"]
         )
 
-        # Step 3: Enrich obligations.
+        # Step 4: Process obligations.
         intelligence_service = IntelligenceService()
 
         result["obligations"] = (
@@ -171,13 +190,13 @@ def analyze_document():
             )
         )
 
-        # Step 4: Save obligations in SQLite.
+        # Step 5: Save obligations.
         saved_ids = database.save_obligations(
             document_id,
             result["obligations"]
         )
 
-        # Include database IDs in the API response.
+        # Include generated database IDs.
         for obligation, obligation_id in zip(
             result["obligations"],
             saved_ids
@@ -203,7 +222,15 @@ def analyze_document():
             "error": "Document analysis failed. Please try again."
         }), 500
 
-@document_bp.route("/<document_id>/obligations", methods=["GET"])
+
+# --------------------------------------------------
+# GET DOCUMENT OBLIGATIONS
+# --------------------------------------------------
+
+@document_bp.route(
+    "/<document_id>/obligations",
+    methods=["GET"]
+)
 def get_document_obligations(document_id):
 
     database = current_app.extensions["database_service"]
@@ -224,6 +251,11 @@ def get_document_obligations(document_id):
         "total_obligations": len(obligations),
         "data": obligations
     }), 200
+
+
+# --------------------------------------------------
+# PATCH TASK STATUS
+# --------------------------------------------------
 
 @document_bp.route(
     "/obligations/<obligation_id>/status",
@@ -267,3 +299,124 @@ def update_obligation_status(obligation_id):
         "obligation_id": obligation_id,
         "status": status
     }), 200
+
+
+# --------------------------------------------------
+# ACCEPT / REJECT OBLIGATION
+# --------------------------------------------------
+
+@document_bp.route(
+    "/obligations/<obligation_id>/review",
+    methods=["PATCH"]
+)
+def review_obligation(obligation_id):
+
+    data = request.get_json(silent=True) or {}
+
+    decision = data.get("decision")
+
+    allowed_decisions = {
+        "accepted",
+        "rejected"
+    }
+
+    if decision not in allowed_decisions:
+        return jsonify({
+            "success": False,
+            "error": "Decision must be 'accepted' or 'rejected'"
+        }), 400
+
+    database = current_app.extensions["database_service"]
+
+    updated = database.update_review_status(
+        obligation_id,
+        decision
+    )
+
+    if not updated:
+        return jsonify({
+            "success": False,
+            "error": "Obligation not found"
+        }), 404
+
+    obligation = database.get_obligation(obligation_id)
+
+    return jsonify({
+        "success": True,
+        "message": f"Obligation {decision} successfully",
+        "data": obligation
+    }), 200
+
+
+# --------------------------------------------------
+# EDIT OBLIGATION
+# --------------------------------------------------
+
+@document_bp.route(
+    "/obligations/<obligation_id>",
+    methods=["PATCH"]
+)
+def edit_obligation(obligation_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict) or not data:
+        return jsonify({
+            "success": False,
+            "error": "Provide at least one field to update"
+        }), 400
+
+    allowed_fields = {
+        "title",
+        "description",
+        "deadline",
+        "deadline_text",
+        "priority"
+    }
+
+    invalid_fields = set(data.keys()) - allowed_fields
+
+    if invalid_fields:
+        return jsonify({
+            "success": False,
+            "error": "Unsupported fields: "
+                     + ", ".join(sorted(invalid_fields))
+        }), 400
+
+    database = current_app.extensions["database_service"]
+
+    try:
+        updated = database.update_obligation(
+            obligation_id,
+            data
+        )
+
+        if not updated:
+            return jsonify({
+                "success": False,
+                "error": "Obligation not found"
+            }), 404
+
+        obligation = database.get_obligation(obligation_id)
+
+        return jsonify({
+            "success": True,
+            "message": "Obligation updated successfully",
+            "data": obligation
+        }), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
+        current_app.logger.exception(
+            "Obligation update failed"
+        )
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to update obligation"
+        }), 500
