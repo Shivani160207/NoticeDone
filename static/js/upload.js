@@ -15,13 +15,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const MAX_SIZE = 10 * 1024 * 1024;
     const MAX_FILES = 10;
 
-    const allowedTypes = {
-        pdf: "application/pdf",
-        jpg: "image/jpeg",
-        jpeg: "image/jpeg",
-        png: "image/png",
-        webp: "image/webp"
-    };
+   const allowedTypes = {
+    pdf: "application/pdf",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png"
+};
 
     let documents = [];
     let selectedId = null;
@@ -110,11 +109,14 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
             const documentItem = {
-                id: nextId++,
-                file: file,
-                extension: extension,
-                url: URL.createObjectURL(previewBlob)
-            };
+             id: nextId++,
+             file: file,
+             extension: extension,
+             url: URL.createObjectURL(previewBlob),
+             backendId: null,
+             extractedText: null,
+             uploadStatus: "pending"
+};
 
             documents.push(documentItem);
 
@@ -124,6 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         displayErrors([...new Set(messages)]);
+
         renderDocuments();
     }
 
@@ -364,7 +367,11 @@ analyseButton.addEventListener("click", () => {
         }
     }
 });
-
+   window.NoticeDoneUpload = Object.freeze({
+    getDocuments() {
+        return [...documents];
+    }
+});
 
     renderDocuments();
 });

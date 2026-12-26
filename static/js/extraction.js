@@ -18,65 +18,6 @@ document.addEventListener("DOMContentLoaded", () => {
     let analysing = false;
     let generation = 0;
 
-    const demoData = [
-        {
-            id: "demo-1",
-            title: "Submit scholarship application",
-            description:
-                "Complete the scholarship application and attach the required supporting documents.",
-            source: "Sample scholarship notification",
-            page: 2,
-            deadline: "2026-12-30",
-            priority: "high",
-            eligibility: "Currently enrolled students.",
-            requirements: [
-                "Student identity card",
-                "Income certificate",
-                "Academic records"
-            ],
-            evidence:
-                "Eligible students must submit the completed application with their student identity card, income certificate and academic records by 30 December 2026.",
-            status: "pending"
-        },
-        {
-            id: "demo-2",
-            title: "Register for internship opportunity",
-            description:
-                "Complete the internship registration form and prepare an updated resume.",
-            source: "Sample internship notice",
-            page: 1,
-            deadline: "2026-12-29",
-            priority: "high",
-            eligibility: "Third-year and final-year students.",
-            requirements: [
-                "Updated resume",
-                "College registration number",
-                "Completed registration form"
-            ],
-            evidence:
-                "Third-year and final-year students must register with an updated resume and college registration number before 29 December 2026.",
-            status: "pending"
-        },
-        {
-            id: "demo-3",
-            title: "Prepare examination study plan",
-            description:
-                "Review the examination timetable and organize subject-wise preparation.",
-            source: "Sample examination timetable",
-            page: 1,
-            deadline: "",
-            priority: "medium",
-            eligibility: "Students appearing for examinations.",
-            requirements: [
-                "Examination timetable",
-                "Subject syllabus",
-                "Study materials"
-            ],
-            evidence:
-                "Students are advised to review the examination schedule and prepare according to their respective subject requirements.",
-            status: "pending"
-        }
-    ];
 
     function refreshIcons() {
         if (window.lucide) {
@@ -186,7 +127,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="obligation-source">
                         <i data-lucide="file-text"></i>
                         ${escapeHTML(item.source)}
-                        · Page ${escapeHTML(item.page)}
+
                     </span>
 
                     <span class="priority-badge
@@ -236,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     <div class="evidence-heading">
                         <i data-lucide="scan-text"></i>
-                        Illustrative source evidence
+                        Source evidence
                     </div>
 
                     <blockquote class="evidence-quote">
@@ -244,8 +185,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     </blockquote>
 
                     <span class="evidence-reference">
-                        Fictional sample document ·
-                        Page ${escapeHTML(item.page)}
+                        ${escapeHTML(item.source)} ·
+                        Page reference unavailable
                     </span>
 
                 </div>
@@ -295,8 +236,59 @@ document.addEventListener("DOMContentLoaded", () => {
         refreshIcons();
     }
 
-    async function startAnalysis() {
-        if (analysing || analyseButton.disabled) return;
+
+    function mapObligation(record, documentItem, analysis) {
+        if (!record.obligation_id) {
+            throw new Error("Missing backend obligation ID.");
+        }
+
+        return {
+            id: record.obligation_id,
+            documentId: documentItem.backendId,
+
+            title: record.title || "Untitled obligation",
+            description: record.description || "",
+
+            source: analysis.document_title ||
+                documentItem.file.name,
+
+            page: null,
+
+            deadline: record.deadline || "",
+            deadlineText: record.deadline_text || "",
+
+            priority: record.priority || "medium",
+
+            eligibility:
+                "Individual eligibility is not available.",
+
+            requirements: Array.isArray(record.required_actions)
+                ? record.required_actions
+                : [],
+
+            evidence: record.source_evidence || "",
+
+            status: record.review_status || "pending",
+            taskStatus: record.status || "pending",
+
+            confidence: record.confidence ?? null,
+
+            dependencies: Array.isArray(record.dependencies)
+                ? record.dependencies
+                : [],
+
+            requiresConfirmation:
+                Boolean(record.requires_confirmation)
+        };
+    }
+
+async function startAnalysis() {
+        if (analysing) return;
+
+        const documents =
+            window.NoticeDoneUpload?.getDocuments() || [];
+
+        if (!documents.length) return;
 
         analysing = true;
         const currentGeneration = ++generation;
@@ -309,35 +301,101 @@ document.addEventListener("DOMContentLoaded", () => {
 
         obligations = [];
 
-        $("analysis-progress-bar").style.width = "0%";
-
-        workspace.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
-
-        const stages = [
-            ["Preparing demonstration workspace...", 25],
-            ["Loading sample obligations...", 50],
-            ["Preparing illustrative source evidence...", 75],
-            ["Organizing review cards...", 100]
-        ];
+        const progressBar = $("analysis-progress-bar");
+        const stage = $("analysis-stage");
 
         try {
-            for (const [message, progress] of stages) {
+            progressBar.style.width = "0%";
+
+            workspace.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+            const api = window.NoticeDoneAPI;
+
+            if (!api) {
+                throw new Error("API client unavailable.");
+            }
+
+            const extractedObligations = [];
+            const totalSteps = documents.length * 3;
+
+            let completedSteps = 0;
+
+            function updateProgress() {
+                completedSteps++;
+
+                progressBar.style.width =
+                    Math.round(
+                        completedSteps / totalSteps * 100
+                    ) + "%";
+            }
+
+            for (const item of documents) {
                 if (currentGeneration !== generation) return;
 
-                $("analysis-stage").textContent = message;
+                stage.textContent =
+                    `Extracting text: ${item.file.name}`;
 
-                $("analysis-progress-bar").style.width =
-                    progress + "%";
+                if (!item.backendId) {
+                    item.uploadStatus = "uploading";
 
-                await delay(650);
+                    try {
+                        const uploaded =
+                            await api.uploadDocument(
+                                item.file,
+                                "en-IN"
+                            );
+
+                        item.backendId = uploaded.document_id;
+                        item.extractedText = uploaded.extracted_text;
+                        item.uploadStatus = "uploaded";
+
+                    } catch (error) {
+                        item.uploadStatus = "failed";
+                        throw error;
+                    }
+                }
+
+                if (currentGeneration !== generation) return;
+
+                updateProgress();
+
+                stage.textContent =
+                    `Analyzing obligations: ${item.file.name}`;
+
+                if (!item.analysisResult) {
+                    item.analysisResult =
+                        await api.analyzeDocument(item.backendId);
+                }
+
+                if (currentGeneration !== generation) return;
+
+                const analysis = item.analysisResult;
+
+                updateProgress();
+
+                stage.textContent =
+                    `Retrieving saved obligations: ${item.file.name}`;
+
+                const records =
+                    await api.getObligations(item.backendId);
+
+                if (currentGeneration !== generation) return;
+
+                records.forEach(record => {
+                    extractedObligations.push(
+                        mapObligation(record, item, analysis)
+                    );
+                });
+
+                updateProgress();
             }
 
             if (currentGeneration !== generation) return;
 
-            obligations = structuredClone(demoData);
+            obligations = extractedObligations;
 
             filter.value = "all";
 
@@ -346,21 +404,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
             renderCards();
 
+            notify(
+                `${obligations.length} real obligation(s) extracted.`
+            );
+
         } catch (error) {
             if (currentGeneration !== generation) return;
 
             loading.hidden = true;
+            results.hidden = true;
             errorPanel.hidden = false;
 
             $("analysis-error-message").textContent =
-                "Unable to prepare demonstration results.";
+                error.message || "Document analysis failed.";
 
             console.error(error);
 
         } finally {
             if (currentGeneration === generation) {
                 analysing = false;
-                analyseButton.disabled = false;
+
+                analyseButton.disabled =
+                    !window.NoticeDoneUpload?.getDocuments().length;
             }
         }
     }
@@ -382,6 +447,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     cards.addEventListener("click", event => {
+        if (event.target.closest("button[data-action]")) {
+            notify("Live review integration is pending.");
+            return;
+        }
+
         const button = event.target.closest(
             "button[data-action]"
         );
