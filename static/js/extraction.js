@@ -446,17 +446,14 @@ async function startAnalysis() {
         dialog.showModal();
     }
 
-    cards.addEventListener("click", event => {
-        if (event.target.closest("button[data-action]")) {
-            notify("Live review integration is pending.");
-            return;
-        }
+    let reviewSaving = false;
 
+    cards.addEventListener("click", async event => {
         const button = event.target.closest(
             "button[data-action]"
         );
 
-        if (!button) return;
+        if (!button || reviewSaving || analysing) return;
 
         const item = obligations.find(
             entry => entry.id === button.dataset.id
@@ -464,29 +461,89 @@ async function startAnalysis() {
 
         if (!item) return;
 
-        switch (button.dataset.action) {
-            case "accept":
-                item.status = "accepted";
-                renderCards();
-                notify("Demonstration obligation accepted.");
-                break;
+        const action = button.dataset.action;
 
-            case "reject":
-                item.status = "rejected";
-                renderCards();
-                notify("Demonstration obligation rejected.");
-                break;
+        if (action === "edit") {
+            openEditor(item);
+            return;
+        }
 
-            case "edit":
-                openEditor(item);
-                break;
+        if (!["accept", "reject"].includes(action)) return;
+
+        const decision = action === "accept"
+            ? "accepted"
+            : "rejected";
+
+        if (item.status === decision) return;
+
+        const currentGeneration = generation;
+
+        reviewSaving = true;
+
+        const actionButtons = cards.querySelectorAll(
+            "button[data-action]"
+        );
+
+        actionButtons.forEach(control => {
+            control.disabled = true;
+        });
+
+        confirmButton.disabled = true;
+
+        try {
+            const api = window.NoticeDoneAPI;
+
+            if (!api) {
+                throw new Error("API client unavailable.");
+            }
+
+            const saved = await api.reviewObligation(
+                item.id,
+                decision
+            );
+
+            if (!saved ||
+                saved.obligation_id !== item.id ||
+                saved.review_status !== decision) {
+                throw new Error(
+                    "Unable to verify saved review state."
+                );
+            }
+
+            if (currentGeneration !== generation) return;
+
+            item.status = saved.review_status;
+            item.taskStatus = saved.status;
+
+            notify(
+                `Obligation ${saved.review_status} successfully.`
+            );
+
+        } catch (error) {
+            if (currentGeneration !== generation) return;
+
+            notify(
+                error.message ||
+                "Unable to save review decision."
+            );
+
+            console.error(error);
+
+        } finally {
+            reviewSaving = false;
+
+            if (currentGeneration === generation) {
+                renderCards();
+            }
         }
     });
 
     $("edit-obligation-form").addEventListener(
-        "submit", event => {
+        "submit", async event => {
 
             event.preventDefault();
+
+            if (reviewSaving || analysing) return;
 
             const item = obligations.find(entry =>
                 entry.id === $("edit-obligation-id").value
@@ -502,23 +559,95 @@ async function startAnalysis() {
                 return;
             }
 
-            item.title = title;
+            const changes = {
+                title: title,
 
-            item.description =
-                $("edit-obligation-description").value.trim();
+                description:
+                    $("edit-obligation-description").value.trim(),
 
-            item.deadline =
-                $("edit-obligation-deadline").value;
+                deadline:
+                    $("edit-obligation-deadline").value || null,
 
-            item.priority =
-                $("edit-obligation-priority").value;
+                priority:
+                    $("edit-obligation-priority").value
+            };
 
-            item.status = "pending";
+            const currentGeneration = generation;
 
-            dialog.close();
-            renderCards();
+            const form = $("edit-obligation-form");
 
-            notify("Changes saved. Please review again.");
+            const controls = Array.from(
+                form.querySelectorAll(
+                    "input, textarea, select, button"
+                )
+            );
+
+            const previousStates = controls.map(
+                control => control.disabled
+            );
+
+            reviewSaving = true;
+
+            controls.forEach(control => {
+                control.disabled = true;
+            });
+
+            confirmButton.disabled = true;
+
+            try {
+                const api = window.NoticeDoneAPI;
+
+                if (!api) {
+                    throw new Error("API client unavailable.");
+                }
+
+                const saved = await api.editObligation(
+                    item.id,
+                    changes
+                );
+
+                if (!saved ||
+                    saved.obligation_id !== item.id) {
+                    throw new Error(
+                        "Unable to verify saved changes."
+                    );
+                }
+
+                if (currentGeneration !== generation) return;
+
+                item.title = saved.title;
+                item.description = saved.description || "";
+                item.deadline = saved.deadline || "";
+                item.deadlineText = saved.deadline_text || "";
+                item.priority = saved.priority;
+                item.status = saved.review_status;
+                item.taskStatus = saved.status;
+
+                dialog.close();
+
+                notify("Obligation changes saved successfully.");
+
+            } catch (error) {
+                if (currentGeneration !== generation) return;
+
+                notify(
+                    error.message ||
+                    "Unable to save obligation changes."
+                );
+
+                console.error(error);
+
+            } finally {
+                reviewSaving = false;
+
+                controls.forEach((control, index) => {
+                    control.disabled = previousStates[index];
+                });
+
+                if (currentGeneration === generation) {
+                    renderCards();
+                }
+            }
         }
     );
 
@@ -537,6 +666,8 @@ async function startAnalysis() {
     );
 
     confirmButton.addEventListener("click", () => {
+        if (reviewSaving || analysing) return;
+
         const accepted = obligations.filter(
             item => item.status === "accepted"
         );
@@ -547,12 +678,107 @@ async function startAnalysis() {
         }
 
         notify(
-            `${accepted.length} demonstration obligation(s) ` +
-            "confirmed. No real tasks have been created."
+            `Review complete. ${accepted.length} accepted obligation(s) saved. ` +
+            "Task integration is not yet available."
         );
     });
 
+    async function loadSavedDocument(
+        documentId,
+        documentTitle = "Saved document"
+    ) {
+        if (analysing || reviewSaving) return;
+
+        if (!documentId) {
+            notify("Document ID is required.");
+            return;
+        }
+
+        analysing = true;
+        const currentGeneration = ++generation;
+
+        workspace.hidden = false;
+        loading.hidden = false;
+        results.hidden = true;
+        errorPanel.hidden = true;
+
+        analyseButton.disabled = true;
+
+        try {
+            $("analysis-stage").textContent =
+                "Retrieving saved obligations...";
+
+            $("analysis-progress-bar").style.width = "30%";
+
+            const records =
+                await window.NoticeDoneAPI.getObligations(
+                    documentId
+                );
+
+            if (currentGeneration !== generation) return;
+
+            const documentItem = {
+                backendId: documentId,
+                file: {
+                    name: documentTitle
+                }
+            };
+
+            const analysis = {
+                document_title: documentTitle
+            };
+
+            obligations = records.map(record =>
+                mapObligation(
+                    record,
+                    documentItem,
+                    analysis
+                )
+            );
+
+            filter.value = "all";
+
+            $("analysis-progress-bar").style.width = "100%";
+
+            loading.hidden = true;
+            results.hidden = false;
+
+            renderCards();
+
+            workspace.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+            notify(
+                `${obligations.length} saved obligation(s) loaded.`
+            );
+
+        } catch (error) {
+            if (currentGeneration !== generation) return;
+
+            loading.hidden = true;
+            results.hidden = true;
+            errorPanel.hidden = false;
+
+            $("analysis-error-message").textContent =
+                error.message ||
+                "Unable to retrieve saved obligations.";
+
+            console.error(error);
+
+        } finally {
+            if (currentGeneration === generation) {
+                analysing = false;
+
+                analyseButton.disabled =
+                    !window.NoticeDoneUpload?.getDocuments().length;
+            }
+        }
+    }
+
     window.NoticeDoneExtraction = {
+        loadSavedDocument: loadSavedDocument,
         start: startAnalysis,
 
         reset() {
