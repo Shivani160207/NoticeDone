@@ -259,7 +259,52 @@ class TestDatabaseService(unittest.TestCase):
         )
 
         self.assertFalse(updated)
+    def test_delete_document_and_its_obligations(self):
+        # Create obligations for the document.
+        saved_ids = self.database.save_obligations(
+            self.document_id,
+            [
+                {
+                    "title": "Submit application",
+                    "priority": "high"
+                },
+                {
+                    "title": "Upload resume",
+                    "priority": "medium"
+                }
+            ]
+        )
 
+        # Delete the document.
+        deleted = self.database.delete_document(
+            self.document_id
+        )
+
+        self.assertTrue(deleted)
+
+        # Confirm document is deleted.
+        self.assertIsNone(
+            self.database.get_document(self.document_id)
+        )
+
+        # Confirm its obligations are deleted.
+        self.assertEqual(
+            self.database.get_obligations(self.document_id),
+            []
+        )
+
+        # Confirm individual obligation records are gone.
+        for obligation_id in saved_ids:
+            self.assertIsNone(
+                self.database.get_obligation(obligation_id)
+            )
+
+    def test_delete_nonexistent_document(self):
+        deleted = self.database.delete_document(
+            "nonexistent-document-id"
+        )
+
+        self.assertFalse(deleted)
 
 
 if __name__ == "__main__":

@@ -11,13 +11,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const confirmButton = $("confirm-obligations");
     const analyseButton = $("analyse-button");
     const dialog = $("edit-obligation-dialog");
+    const history = $("document-history");
+    const historyCount = $("history-count");
 
     if (!workspace || !analyseButton) return;
 
     let obligations = [];
     let analysing = false;
     let generation = 0;
-
+    let savedDocuments = [];
+    let activeDocumentId = null;
 
     function refreshIcons() {
         if (window.lucide) {
@@ -281,6 +284,201 @@ document.addEventListener("DOMContentLoaded", () => {
                 Boolean(record.requires_confirmation)
         };
     }
+    function mapSavedObligation(item, document) {
+        return {
+            id: item.obligation_id,
+            documentId: item.document_id,
+            title: item.title,
+            description: item.description || "",
+            source: document.filename,
+            page: "Not available",
+            deadline: item.deadline || "",
+            deadlineText: item.deadline_text || "",
+            priority: item.effective_priority || item.priority || "medium",
+            urgency: item.urgency || "",
+            eligibility: "See the original document for eligibility details.",
+            requirements: item.required_actions || [],
+            evidence: item.source_evidence || "No source evidence available.",
+            status: item.review_status || "pending",
+            taskStatus: item.status || "pending"
+        };
+    }
+    function renderDocumentHistory() {
+        if (!history) return;
+
+        historyCount.textContent =
+            `${savedDocuments.length} saved document(s)`;
+
+        if (!savedDocuments.length) {
+            history.innerHTML = `
+                <div class="empty-state">
+                    <i data-lucide="folder-open"></i>
+                    <p>No saved documents yet.</p>
+                    <span>Uploaded and analyzed documents will appear here.</span>
+                </div>
+            `;
+            refreshIcons();
+            return;
+        }
+
+        history.innerHTML = savedDocuments.map(document => {
+            const title =
+                document.document_title || document.filename;
+
+            const date = document.created_at
+                ? new Date(document.created_at).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric"
+                })
+                : "Date unavailable";
+
+            const documentId = escapeHTML(document.document_id);
+
+            return `
+                <div class="saved-document-item">
+                    <button
+                        type="button"
+                        class="saved-document-select"
+                        data-document-id="${documentId}"
+                    >
+                        <span class="saved-document-icon">
+                            <i data-lucide="file-text"></i>
+                        </span>
+
+                        <span class="saved-document-info">
+                            <strong>${escapeHTML(title)}</strong>
+                            <small>${escapeHTML(date)}</small>
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="saved-document-delete"
+                        data-delete-document-id="${documentId}"
+                        aria-label="Delete ${escapeHTML(title)}"
+                    >
+                        <i data-lucide="trash-2"></i>
+                    </button>
+                </div>
+            `;
+        }).join("");
+
+        refreshIcons();
+    }
+async function deleteSavedDocument(documentId) {
+    const document = savedDocuments.find(
+        item => item.document_id === documentId
+    );
+
+    if (!document) return;
+
+    const title =
+        document.document_title || document.filename;
+
+    const confirmed = window.confirm(
+        `Are you sure you want to delete "${title}"?\n\n` +
+        "This will permanently delete the saved document " +
+        "and all its extracted obligations, including accepted " +
+        "and completed tasks. This action cannot be undone."
+    );
+
+    if (!confirmed) return;
+
+    try {
+        const response = await fetch(
+            `/api/documents/${encodeURIComponent(documentId)}`,
+            { method: "DELETE" }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.error || "Unable to delete document."
+            );
+        }
+
+        savedDocuments = savedDocuments.filter(
+            item => item.document_id !== documentId
+        );
+
+        const wasActive = activeDocumentId === documentId;
+
+        if (wasActive) {
+            activeDocumentId = null;
+            obligations = [];
+
+            workspace.hidden = true;
+            loading.hidden = true;
+            results.hidden = true;
+            errorPanel.hidden = true;
+
+            updateStats();
+        }
+
+        renderDocumentHistory();
+
+        notify("Document and its obligations deleted successfully.");
+
+        if (wasActive) {
+            await restoreSavedDocuments();
+        }
+
+    } catch (error) {
+        console.error("Document deletion failed:", error);
+        notify(error.message || "Unable to delete document.");
+    }
+}
+
+async function selectSavedDocument(documentId) {
+    const document = savedDocuments.find(
+        item => item.document_id === documentId
+    );
+
+    if (!document) return;
+
+    activeDocumentId = documentId;
+
+    const title =
+        document.document_title || document.filename;
+
+    await loadSavedDocument(documentId, title);
+
+    renderDocumentHistory();
+}
+async function restoreSavedDocuments() {
+    try {
+        const response = await fetch("/api/documents/documents");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.error || "Unable to load saved documents."
+            );
+        }
+
+        savedDocuments = result.data || [];
+
+        renderDocumentHistory();
+
+    } catch (error) {
+        console.error("Document history loading failed:", error);
+
+        if (history) {
+            historyCount.textContent =
+                "Unable to load saved documents.";
+
+            history.innerHTML = `
+                <div class="empty-state">
+                    <p>Unable to load saved documents.</p>
+                </div>
+            `;
+
+            refreshIcons();
+        }
+    }
+}
 
 async function startAnalysis() {
         if (analysing) return;
@@ -660,6 +858,30 @@ async function startAnalysis() {
     );
 
     filter.addEventListener("change", renderCards);
+    if (history) {
+        history.addEventListener("click", event => {
+            const deleteButton = event.target.closest(
+                "button[data-delete-document-id]"
+            );
+
+            if (deleteButton) {
+                deleteSavedDocument(
+                    deleteButton.dataset.deleteDocumentId
+                );
+                return;
+            }
+
+            const selectButton = event.target.closest(
+                "button[data-document-id]"
+            );
+
+            if (!selectButton) return;
+
+            selectSavedDocument(
+                selectButton.dataset.documentId
+            );
+        });
+    }
 
     $("retry-analysis").addEventListener(
         "click", startAnalysis
@@ -800,4 +1022,5 @@ async function startAnalysis() {
     };
 
     refreshIcons();
+    restoreSavedDocuments();
 });

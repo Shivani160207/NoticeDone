@@ -15,12 +15,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const MAX_SIZE = 10 * 1024 * 1024;
     const MAX_FILES = 10;
 
-   const allowedTypes = {
-    pdf: "application/pdf",
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    png: "image/png"
-};
+        const allowedTypes = {
+        pdf: "application/pdf",
+        jpg: "image/jpeg",
+        jpeg: "image/jpeg",
+        png: "image/png"
+    };
 
     let documents = [];
     let selectedId = null;
@@ -356,15 +356,71 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     
-analyseButton.addEventListener("click", () => {
+async function uploadDocument(item) {
+    // Avoid uploading the same selected file again.
+    if (item.serverDocumentId) {
+        return item.serverDocumentId;
+    }
+
+    const formData = new FormData();
+
+    formData.append("file", item.file);
+    formData.append("language", "en-IN");
+
+    const response = await fetch("/api/documents/upload", {
+        method: "POST",
+        body: formData
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.error || `Upload failed for ${item.file.name}`
+        );
+    }
+
+    item.serverDocumentId = result.data.document_id;
+
+    return item.serverDocumentId;
+}
+
+analyseButton.addEventListener("click", async () => {
     if (!documents.length) return;
 
-    if (window.NoticeDoneExtraction) {
-        window.NoticeDoneExtraction.start();
-    } else {
-        if (typeof showToast === "function") {
-            showToast("Extraction workspace is unavailable.");
+    analyseButton.disabled = true;
+    analyseButton.textContent = "Uploading documents...";
+
+    const uploadedIds = [];
+
+    try {
+        for (const item of documents) {
+            const documentId = await uploadDocument(item);
+            uploadedIds.push(documentId);
         }
+
+        console.log("Successfully uploaded document IDs:", uploadedIds);
+
+        if (window.NoticeDoneExtraction) {
+            await window.NoticeDoneExtraction.start(uploadedIds);
+        } else {
+            throw new Error("Analysis module is not loaded.");
+        }
+
+    } catch (error) {
+        console.error("Document upload error:", error);
+
+        displayErrors([error.message]);
+
+        if (typeof showToast === "function") {
+            showToast(error.message);
+        } else {
+            window.alert(error.message);
+        }
+
+    } finally {
+        analyseButton.disabled = false;
+        analyseButton.textContent = "Analyse documents";
     }
 });
    window.NoticeDoneUpload = Object.freeze({

@@ -195,3 +195,72 @@ def test_analyze_document_saves_metadata(client, monkeypatch):
     assert saved_document["extracted_text"] == (
         "This is a test internship notice."
     )
+def test_delete_document_and_its_obligations(client):
+    test_client, database, obligation_ids = client
+
+    document_id = "test-document-001"
+
+    # Confirm the document and obligations exist before deletion.
+    assert database.get_document(document_id) is not None
+    assert len(database.get_obligations(document_id)) == 2
+
+    response = test_client.delete(
+        f"/api/documents/{document_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert response.json["document_id"] == document_id
+
+    # Confirm the document and its obligations are deleted.
+    assert database.get_document(document_id) is None
+    assert database.get_obligations(document_id) == []
+
+
+def test_delete_nonexistent_document(client):
+    test_client, database, _ = client
+
+    response = test_client.delete(
+        "/api/documents/nonexistent-document"
+    )
+
+    assert response.status_code == 404
+    assert response.json["success"] is False
+    assert response.json["error"] == "Document not found"
+
+
+def test_delete_document_does_not_affect_other_documents(client):
+    test_client, database, _ = client
+
+    # Create a second document.
+    second_document_id = "test-document-002"
+
+    database.save_document(
+        document_id=second_document_id,
+        filename="second_notice.pdf",
+        extracted_text="Submit another application."
+    )
+
+    database.save_obligations(
+        second_document_id,
+        [
+            {
+                "title": "Submit another application",
+                "description": "Complete the application.",
+                "deadline": "2027-01-10",
+                "priority": "medium",
+                "effective_priority": "medium"
+            }
+        ]
+    )
+
+    # Delete only the first document.
+    response = test_client.delete(
+        "/api/documents/test-document-001"
+    )
+
+    assert response.status_code == 200
+
+    # The second document and its obligation must remain.
+    assert database.get_document(second_document_id) is not None
+    assert len(database.get_obligations(second_document_id)) == 1

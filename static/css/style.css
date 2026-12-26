@@ -1,4 +1,4 @@
-
+﻿
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
@@ -1629,5 +1629,165 @@ svg {
 
     .ob-workspace-empty {
         padding: 32px 16px;
+    }
+}
+
+/* ==================================
+   SAVED DOCUMENT HISTORY
+   ================================== */
+
+.saved-documents-panel {
+    margin-bottom: 24px;
+}
+
+#document-history {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 430px;
+    overflow-y: auto;
+    padding: 2px 6px 2px 2px;
+}
+
+.saved-document-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fafbf8;
+    color: var(--forest);
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.saved-document-item:hover {
+    background: #edf4ee;
+    border-color: #a5c5b3;
+}
+
+.saved-document-item.active {
+    background: #e5f0e8;
+    border-color: var(--jade);
+    box-shadow: inset 3px 0 0 var(--jade);
+}
+
+/* Button used to open a saved document */
+.saved-document-select {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: 14px;
+    padding: 8px 4px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* Separate delete button */
+.saved-document-delete {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #a45b5b;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.saved-document-delete:hover {
+    background: #fbe8e8;
+    color: #b42318;
+}
+
+.saved-document-delete svg {
+    width: 17px;
+    height: 17px;
+}
+
+.saved-document-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: #e5f0e8;
+    color: var(--jade);
+}
+
+.saved-document-icon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.saved-document-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+}
+
+.saved-document-info strong {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.saved-document-info small {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.saved-document-select > svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--jade);
+}
+
+#document-history::-webkit-scrollbar {
+    width: 6px;
+}
+
+#document-history::-webkit-scrollbar-thumb {
+    background: #c6d7ca;
+    border-radius: 10px;
+}
+
+#document-history::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+@media (max-width: 600px) {
+    #document-history {
+        max-height: 350px;
+    }
+
+    .saved-document-item {
+        padding: 6px;
+        gap: 6px;
+    }
+
+    .saved-document-select {
+        gap: 10px;
+    }
+
+    .saved-document-info strong {
+        font-size: 12px;
     }
 }

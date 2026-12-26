@@ -33,6 +33,25 @@ def allowed_file(filename):
 # --------------------------------------------------
 # DOCUMENT UPLOAD
 # --------------------------------------------------
+@document_bp.route("/documents", methods=["GET"])
+def get_documents():
+    try:
+        db = current_app.extensions["database_service"]
+        documents = db.get_documents()
+
+        return jsonify({
+            "success": True,
+            "total_documents": len(documents),
+            "data": documents
+        }), 200
+
+    except Exception:
+        current_app.logger.exception("Failed to retrieve documents")
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to retrieve documents"
+        }), 500
 
 @document_bp.route("/upload", methods=["POST"])
 def upload_document():
@@ -262,7 +281,36 @@ def get_document_obligations(document_id):
         "total_obligations": len(obligations),
         "data": obligations
     }), 200
+# --------------------------------------------------
+# DELETE SAVED DOCUMENT
+# --------------------------------------------------
 
+@document_bp.route("/<document_id>", methods=["DELETE"])
+def delete_document(document_id):
+    try:
+        database = current_app.extensions["database_service"]
+
+        deleted = database.delete_document(document_id)
+
+        if not deleted:
+            return jsonify({
+                "success": False,
+                "error": "Document not found"
+            }), 404
+
+        return jsonify({
+            "success": True,
+            "message": "Document and its obligations deleted successfully",
+            "document_id": document_id
+        }), 200
+
+    except Exception:
+        current_app.logger.exception("Document deletion failed")
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to delete document"
+        }), 500
 
 # --------------------------------------------------
 # PATCH TASK STATUS

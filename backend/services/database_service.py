@@ -147,7 +147,48 @@ class DatabaseService:
             """, (document_id,)).fetchone()
 
             return dict(row) if row else None
+    def get_documents(self):
+        with self.get_connection() as connection:
+            rows = connection.execute("""
+                SELECT
+                    document_id,
+                    filename,
+                    document_type,
+                    document_title,
+                    created_at
+                FROM documents
+                ORDER BY created_at DESC
+            """).fetchall()
 
+            return [dict(row) for row in rows]
+
+    def delete_document(self, document_id):
+        with self.get_connection() as connection:
+
+            # Confirm that the document exists.
+            document = connection.execute("""
+                SELECT document_id
+                FROM documents
+                WHERE document_id = ?
+            """, (document_id,)).fetchone()
+
+            if document is None:
+                return False
+
+            # Delete related obligations first because the
+            # current foreign key does not use ON DELETE CASCADE.
+            connection.execute("""
+                DELETE FROM obligations
+                WHERE document_id = ?
+            """, (document_id,))
+
+            # Delete the document and its extracted text.
+            connection.execute("""
+                DELETE FROM documents
+                WHERE document_id = ?
+            """, (document_id,))
+
+            return True
     # --------------------------------------------------
     # OBLIGATION OPERATIONS
     # --------------------------------------------------

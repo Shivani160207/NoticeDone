@@ -21,18 +21,22 @@ class ObligationService:
 
     @staticmethod
     def normalize_text(text):
-        """Normalize HTML, whitespace and capitalization for evidence matching."""
+        """Normalize Markdown, HTML, whitespace and capitalization."""
 
         if not isinstance(text, str):
             return ""
 
-        # Convert HTML entities such as &amp; into normal characters.
         text = html.unescape(text)
 
-        # Replace HTML tags with spaces to preserve word boundaries.
+        # Remove Markdown bold and italic markers.
+        text = re.sub(r"\*\*(.*?)\*\*", r"\1", text, flags=re.DOTALL)
+        text = re.sub(r"__(.*?)__", r"\1", text, flags=re.DOTALL)
+        text = re.sub(r"(?<!\*)\*(?!\*)(.*?)\*(?!\*)", r"\1", text)
+        text = re.sub(r"(?<!_)_(?!_)(.*?)_(?!_)", r"\1", text)
+
+        # Remove HTML tags.
         text = re.sub(r"<[^>]*>", " ", text)
 
-        # Normalize whitespace and capitalization.
         return re.sub(r"\s+", " ", text).strip().casefold()
 
     def extract_obligations(self, extracted_text):
