@@ -114,6 +114,30 @@ class DatabaseService:
 
             connection.commit()
 
+
+    def update_document_metadata(
+        self,
+        document_id,
+        document_title=None,
+        document_type=None
+    ):
+        with self.get_connection() as connection:
+            cursor = connection.execute("""
+                UPDATE documents
+                SET document_title = ?,
+                    document_type = ?
+                WHERE document_id = ?
+            """, (
+                document_title,
+                document_type,
+                document_id
+            ))
+
+            connection.commit()
+
+            return cursor.rowcount > 0
+
+
     def get_document(self, document_id):
         with self.get_connection() as connection:
             row = connection.execute("""

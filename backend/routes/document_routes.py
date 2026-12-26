@@ -180,6 +180,17 @@ def analyze_document():
         result = obligation_service.extract_obligations(
             document["extracted_text"]
         )
+        # Step 3.1: Save AI-generated document metadata.
+        metadata_updated = database.update_document_metadata(
+            document_id=document_id,
+            document_title=result.get("document_title"),
+            document_type=result.get("document_type")
+        )
+
+        if not metadata_updated:
+            raise ValueError(
+                f"Could not update document metadata: {document_id}"
+        )
 
         # Step 4: Process obligations.
         intelligence_service = IntelligenceService()
