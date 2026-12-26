@@ -1,7 +1,7 @@
 
 import os
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template
 
 from config import Config
 from backend.routes.document_routes import document_bp
@@ -30,20 +30,31 @@ def create_app():
         app.config["DATABASE_PATH"]
     )
 
+    # Register backend API routes.
     app.register_blueprint(document_bp)
 
+    # Frontend dashboard.
     @app.route("/")
-    def home():
+    def dashboard():
+        return render_template("dashboard.html")
 
+    # Document Intelligence workspace.
+    @app.route("/documents")
+    def documents():
+        return render_template("documents.html")
+
+    # Backend application information.
+    @app.route("/api")
+    def home():
         return jsonify({
             "project": "NoticeDone",
             "status": "running",
             "message": "From Notice to Action. From Action to Done."
         })
 
+    # Backend health check.
     @app.route("/health")
     def health():
-
         return jsonify({
             "status": "healthy"
         })
