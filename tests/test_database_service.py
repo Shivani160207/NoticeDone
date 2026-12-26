@@ -200,6 +200,66 @@ class TestDatabaseService(unittest.TestCase):
                 "unknown-id", "approved"
             )
 
+    def test_update_document_metadata(self):
+        updated = self.database.update_document_metadata(
+            self.document_id,
+            document_title="Updated Internship Notice",
+            document_type="internship"
+        )
+
+        self.assertTrue(updated)
+
+        document = self.database.get_document(
+            self.document_id
+        )
+
+        self.assertEqual(
+            document["document_title"],
+            "Updated Internship Notice"
+        )
+
+        self.assertEqual(
+            document["document_type"],
+            "internship"
+        )
+
+    def test_update_metadata_preserves_extracted_text(self):
+        original_document = self.database.get_document(
+            self.document_id
+        )
+
+        original_text = original_document["extracted_text"]
+        original_filename = original_document["filename"]
+
+        self.database.update_document_metadata(
+            self.document_id,
+            document_title="New Title",
+            document_type="notice"
+        )
+
+        updated_document = self.database.get_document(
+            self.document_id
+        )
+
+        self.assertEqual(
+            updated_document["extracted_text"],
+            original_text
+        )
+
+        self.assertEqual(
+            updated_document["filename"],
+            original_filename
+        )
+
+    def test_update_metadata_for_nonexistent_document(self):
+        updated = self.database.update_document_metadata(
+            "nonexistent-id",
+            document_title="Test",
+            document_type="notice"
+        )
+
+        self.assertFalse(updated)
+
 
 
 if __name__ == "__main__":

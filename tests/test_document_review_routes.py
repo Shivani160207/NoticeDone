@@ -145,3 +145,53 @@ def test_review_nonexistent_obligation(client):
 
     assert response.status_code == 404
     assert response.json["success"] is False
+
+
+def test_analyze_document_saves_metadata(client, monkeypatch):
+    test_client, database, _ = client
+
+    # Create a separate document that has not been analyzed.
+    document_id = "metadata-test-document"
+
+    database.save_document(
+        document_id=document_id,
+        filename="metadata_notice.pdf",
+        extracted_text="This is a test internship notice."
+    )
+
+    # Mock the AI response so the test does not call Sarvam.
+    mock_result = {
+        "document_title": "Updated Internship Notice",
+        "document_type": "internship_application",
+        "obligations": []
+    }
+
+    monkeypatch.setattr(
+        "backend.routes.document_routes.ObligationService.extract_obligations",
+        lambda self, extracted_text: mock_result
+    )
+
+    # Call the actual Flask analysis endpoint.
+    response = test_client.post(
+        "/api/documents/analyze",
+        json={"document_id": document_id}
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+
+    # Verify metadata was saved in SQLite.
+    saved_document = database.get_document(document_id)
+
+    assert saved_document["document_title"] == (
+        "Updated Internship Notice"
+    )
+
+    assert saved_document["document_type"] == (
+        "internship_application"
+    )
+
+    # Confirm the original extracted text remains unchanged.
+    assert saved_document["extracted_text"] == (
+        "This is a test internship notice."
+    )
