@@ -43,6 +43,11 @@ def create_app():
     def documents():
         return render_template("documents.html")
 
+    # My obligations workspace.
+    @app.route("/obligations")
+    def obligations():
+        return render_template("obligations.html")
+
     # Backend application information.
     @app.route("/api")
     def home():

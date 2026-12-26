@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}My obligations | NoticeDone{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>My obligations.</h1>
+        <p>Less remembering. More meaningful progress.</p>
+    </div>
+
+    <a href="/documents" class="primary-button">
+        <i data-lucide="files"></i>
+        Review documents
+    </a>
+</section>
+
+<section class="stats-grid">
+    <article class="stat-card">
+        <i data-lucide="clipboard-list"></i>
+        <p>Accepted tasks</p>
+        <strong id="ob-total">—</strong>
+    </article>
+
+    <article class="stat-card">
+        <i data-lucide="clock"></i>
+        <p>Pending</p>
+        <strong id="ob-pending">—</strong>
+    </article>
+
+    <article class="stat-card">
+        <i data-lucide="loader"></i>
+        <p>In progress</p>
+        <strong id="ob-progress">—</strong>
+    </article>
+
+    <article class="stat-card completed">
+        <i data-lucide="check-circle"></i>
+        <p>Completed</p>
+        <strong id="ob-completed">—</strong>
+    </article>
+</section>
+
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <h2>Your accepted obligations</h2>
+            <p>Organize your tasks and track your progress.</p>
+        </div>
+        <i data-lucide="list-checks"></i>
+    </div>
+
+    <div class="ob-toolbar">
+        <div class="ob-filters"
+             role="group"
+             aria-label="Filter obligations">
+
+            <button type="button" class="ob-filter active"
+                    data-status="all" aria-pressed="true">
+                All
+            </button>
+
+            <button type="button" class="ob-filter"
+                    data-status="pending" aria-pressed="false">
+                Pending
+            </button>
+
+            <button type="button" class="ob-filter"
+                    data-status="in_progress" aria-pressed="false">
+                In progress
+            </button>
+
+            <button type="button" class="ob-filter"
+                    data-status="completed" aria-pressed="false">
+                Completed
+            </button>
+
+            <button type="button" class="ob-filter"
+                    data-status="cancelled" aria-pressed="false">
+                Cancelled
+            </button>
+        </div>
+
+        <button type="button" id="ob-refresh"
+                class="ob-refresh" disabled>
+            <i data-lucide="refresh-cw"></i>
+            Refresh
+        </button>
+    </div>
+
+    <div id="ob-feedback" role="status" aria-live="polite"></div>
+
+    <div id="ob-task-list" class="ob-task-list">
+        <div class="ob-workspace-empty">
+            <i data-lucide="clipboard-list"></i>
+            <h3>Your task workspace is ready.</h3>
+            <p>Live obligation retrieval is awaiting backend integration.
+               Your previously accepted obligations remain safely stored.</p>
+
+            <a href="/documents" class="primary-button">
+                Review documents
+            </a>
+        </div>
+    </div>
+</section>
+
+<footer class="page-footer">
+    NoticeDone — From Notice to Action. From Action to Done.
+</footer>
+
+<script src="{{ url_for('static', filename='js/api.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/obligations.js') }}" defer></script>
+
+{% endblock %}

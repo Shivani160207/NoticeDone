@@ -25,9 +25,9 @@
             <a href="/documents" class="{{ 'active' if request.path == '/documents' else '' }}">
                 <i data-lucide="files"></i> Documents
             </a>
-            <button data-module="Obligations">
+            <a href="/obligations" class="{{ 'active' if request.path == '/obligations' else '' }}">
                 <i data-lucide="list-checks"></i> My obligations
-            </button>
+            </a>
             <button data-module="Intelligence graph">
                 <i data-lucide="network"></i> Intelligence graph
             </button>
