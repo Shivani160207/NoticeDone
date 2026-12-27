@@ -28,12 +28,10 @@
         Number.isFinite(task.days_remaining);
 
     const isOverdue = task =>
-        hasDays(task) && task.days_remaining < 0;
+        task.urgency === "overdue";
 
     const isDueSoon = task =>
-        hasDays(task) &&
-        task.days_remaining >= 0 &&
-        task.days_remaining <= 7;
+        ["due_today", "due_soon"].includes(task.urgency);
 
     const needsAttention = task =>
         isOverdue(task) ||
@@ -150,7 +148,7 @@
                 style: "warning",
                 icon: "calendar-days",
                 title: `${dueSoon} obligation(s) due soon`,
-                description: "These obligations are due within the next seven days."
+                description: "These obligations are due today or within the next three days."
             });
         }
 

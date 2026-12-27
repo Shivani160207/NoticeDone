@@ -560,6 +560,10 @@ async function startAnalysis() {
                 stage.textContent =
                     `Extracting text: ${item.file.name}`;
 
+                // Reuse the document already uploaded by upload.js.
+                item.backendId =
+                    item.backendId || item.serverDocumentId || null;
+
                 if (!item.backendId) {
                     item.uploadStatus = "uploading";
 
@@ -571,6 +575,7 @@ async function startAnalysis() {
                             );
 
                         item.backendId = uploaded.document_id;
+                        item.serverDocumentId = uploaded.document_id;
                         item.extractedText = uploaded.extracted_text;
                         item.uploadStatus = "uploaded";
 
