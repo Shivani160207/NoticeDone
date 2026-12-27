@@ -282,6 +282,12 @@ def get_global_obligations():
         obligations = database.get_obligations_by_review_status(
             review_status
         )
+        if review_status == "accepted":
+            intelligence_service = IntelligenceService()
+
+            obligations = intelligence_service.refresh_task_intelligence(
+                obligations
+            )
 
         return jsonify({
             "success": True,

@@ -75,6 +75,61 @@ class IntelligenceService:
         return suggested_priority
 
 
+    def refresh_task_intelligence(self, obligations, reference_date=None):
+        """
+        Refresh urgency and effective priority for existing tasks.
+
+        Does not modify original priority or duplicate-detection fields.
+        """
+
+        if not isinstance(obligations, list):
+            raise ValueError("Obligations must be a list")
+
+        if reference_date is None:
+            reference_date = date.today()
+
+        if not isinstance(reference_date, date):
+            raise ValueError("reference_date must be a date object")
+
+        refreshed = []
+
+        for index, original in enumerate(obligations):
+            if not isinstance(original, dict):
+                raise ValueError(
+                    f"Invalid obligation at index {index}"
+                )
+
+            obligation = original.copy()
+
+            original_priority = obligation.get("priority")
+
+            if original_priority not in self.PRIORITY_LEVELS:
+                raise ValueError(
+                    f"Invalid original priority at index {index}"
+                )
+
+            deadline = obligation.get("deadline")
+
+            urgency, days_remaining = self.calculate_urgency(
+                deadline,
+                reference_date
+            )
+
+            effective_priority = self.calculate_priority(
+                original_priority,
+                urgency
+            )
+
+            obligation.update({
+                "urgency": urgency,
+                "days_remaining": days_remaining,
+                "effective_priority": effective_priority
+            })
+
+            refreshed.append(obligation)
+
+        return refreshed
+
     def process_obligations(self, obligations, reference_date=None):
         """
         Enrich extracted obligations with urgency, effective priority,

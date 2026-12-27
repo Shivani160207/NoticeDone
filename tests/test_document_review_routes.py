@@ -1,6 +1,6 @@
 
 import pytest
-
+from datetime import date
 from app import create_app
 from backend.services.database_service import DatabaseService
 
@@ -103,7 +103,6 @@ def test_global_accepted_obligations_across_multiple_documents(client):
         filename="second_notice.pdf",
         extracted_text="Submit the second application."
     )
-
     second_ids = database.save_obligations(
         second_document_id,
         [{
@@ -128,6 +127,58 @@ def test_global_accepted_obligations_across_multiple_documents(client):
 
     assert obligation_ids[0] in returned_ids
     assert second_ids[0] in returned_ids
+
+
+def test_global_api_refreshes_accepted_task_intelligence(client):
+    test_client, database, _ = client
+
+    today = date.today().isoformat()
+
+    # Create an obligation with deliberately outdated intelligence.
+    saved_ids = database.save_obligations(
+        "test-document-001",
+        [{
+            "title": "Submit application today",
+            "deadline": today,
+            "priority": "medium",
+            "urgency": "upcoming",
+            "days_remaining": 10,
+            "effective_priority": "medium"
+        }]
+    )
+
+    obligation_id = saved_ids[0]
+
+    # Accept the obligation.
+    database.update_review_status(obligation_id, "accepted")
+
+    # Retrieve accepted obligations through the actual API.
+    response = test_client.get(
+        "/api/documents/obligations?review_status=accepted"
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+
+    refreshed = next(
+        item for item in response.json["data"]
+        if item["obligation_id"] == obligation_id
+    )
+
+    # Verify dynamically refreshed intelligence.
+    assert refreshed["urgency"] == "due_today"
+    assert refreshed["days_remaining"] == 0
+    assert refreshed["effective_priority"] == "high"
+
+    # Original priority must remain unchanged.
+    assert refreshed["priority"] == "medium"
+
+    # Stored database values must remain unchanged.
+    stored = database.get_obligation(obligation_id)
+
+    assert stored["urgency"] == "upcoming"
+    assert stored["days_remaining"] == 10
+    assert stored["effective_priority"] == "medium"
 
 
 def test_global_obligations_invalid_review_status(client):

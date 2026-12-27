@@ -125,5 +125,73 @@ class TestIntelligenceService(unittest.TestCase):
         self.assertEqual(result[0]["priority"], "high")
         self.assertEqual(result[0]["effective_priority"], "high")
 
+    def test_refresh_task_intelligence_updates_urgency(self):
+        obligations = [{
+            "title": "Submit application",
+            "deadline": "2026-12-28",
+            "priority": "medium",
+            "urgency": "upcoming",
+            "days_remaining": 10,
+            "effective_priority": "medium"
+        }]
+
+        result = self.service.refresh_task_intelligence(
+            obligations,
+            reference_date=date(2026, 12, 28)
+        )
+
+        self.assertEqual(result[0]["urgency"], "due_today")
+        self.assertEqual(result[0]["days_remaining"], 0)
+        self.assertEqual(result[0]["effective_priority"], "high")
+
+    def test_refresh_preserves_original_priority(self):
+        obligations = [{
+            "title": "Submit application",
+            "deadline": "2026-12-28",
+            "priority": "medium"
+        }]
+
+        result = self.service.refresh_task_intelligence(
+            obligations,
+            reference_date=date(2026, 12, 28)
+        )
+
+        self.assertEqual(result[0]["priority"], "medium")
+        self.assertEqual(result[0]["effective_priority"], "high")
+
+    def test_refresh_does_not_change_duplicate_fields(self):
+        obligations = [{
+            "title": "Submit application",
+            "deadline": "2026-12-28",
+            "priority": "medium",
+            "is_duplicate": True,
+            "duplicate_of": 0
+        }]
+
+        result = self.service.refresh_task_intelligence(
+            obligations,
+            reference_date=date(2026, 12, 28)
+        )
+
+        self.assertTrue(result[0]["is_duplicate"])
+        self.assertEqual(result[0]["duplicate_of"], 0)
+
+    def test_refresh_does_not_modify_original_input(self):
+        obligations = [{
+            "title": "Submit application",
+            "deadline": "2026-12-28",
+            "priority": "medium",
+            "urgency": "upcoming"
+        }]
+
+        original = obligations[0].copy()
+
+        self.service.refresh_task_intelligence(
+            obligations,
+            reference_date=date(2026, 12, 28)
+        )
+
+        self.assertEqual(obligations[0], original)
+
 if __name__ == "__main__":
     unittest.main()
