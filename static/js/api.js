@@ -109,6 +109,42 @@
         return result.data;
     }
 
+    async function getDocumentHistory() {
+        const result = await request(
+            "/documents",
+            {
+                method: "GET",
+                cache: "no-store"
+            }
+        );
+
+        if (!Array.isArray(result.data)) {
+            throw new Error(
+                "Server returned invalid document history."
+            );
+        }
+
+        return result.data;
+    }
+
+    async function getAcceptedObligations() {
+        const result = await request(
+            "/obligations?review_status=accepted",
+            {
+                method: "GET",
+                cache: "no-store"
+            }
+        );
+
+        if (!Array.isArray(result.data)) {
+            throw new Error(
+                "Server returned invalid accepted obligations."
+            );
+        }
+
+        return result.data;
+    }
+
     async function reviewObligation(obligationId, decision) {
         if (!["accepted", "rejected"].includes(decision)) {
             throw new Error("Invalid review decision.");
@@ -175,6 +211,8 @@
         uploadDocument,
         analyzeDocument,
         getObligations,
+        getAcceptedObligations,
+        getDocumentHistory,
         reviewObligation,
         editObligation,
         updateTaskStatus
