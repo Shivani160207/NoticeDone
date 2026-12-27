@@ -20,8 +20,8 @@
 <section class="recommendation">
     <div>
         <span class="eyebrow">✦ YOUR NEXT BEST ACTION</span>
-        <h2>Prepare your scholarship documents.</h2>
-        <p>Completing this unlocks your scholarship application.</p>
+        <h2 id="next-action-title">Loading your workspace...</h2>
+        <p id="next-action-description">Retrieving your accepted obligations.</p>
         <a href="#action-queue" class="secondary-button">
             View action queue
             <i data-lucide="arrow-right"></i>
@@ -36,26 +36,26 @@
 <section class="stats-grid">
     <article class="stat-card">
         <i data-lucide="layers"></i>
-        <p>Total obligations</p>
-        <strong id="total-count">0</strong>
+        <p>Accepted obligations</p>
+        <strong id="total-count">—</strong>
     </article>
 
     <article class="stat-card">
         <i data-lucide="clock"></i>
         <p>Due soon</p>
-        <strong id="due-count">0</strong>
+        <strong id="due-count">—</strong>
     </article>
 
     <article class="stat-card attention">
         <i data-lucide="alert-circle"></i>
         <p>Needs attention</p>
-        <strong id="attention-count">0</strong>
+        <strong id="attention-count">—</strong>
     </article>
 
     <article class="stat-card completed">
         <i data-lucide="check-circle"></i>
         <p>Completed</p>
-        <strong id="completed-count">0</strong>
+        <strong id="completed-count">—</strong>
     </article>
 </section>
 
@@ -70,12 +70,21 @@
             <i data-lucide="list-checks"></i>
         </div>
 
-        <div id="task-list"></div>
+        <div id="dashboard-feedback" role="status"
+         aria-live="polite"></div>
+
+        <div id="task-list">
+            <p>Loading your accepted obligations...</p>
+        </div>
+
+        <a href="/obligations" class="secondary-button">
+            Manage obligations
+        </a>
 
         <div class="progress-section">
             <div class="progress-heading">
                 <span>Completion progress</span>
-                <strong id="progress-label">0%</strong>
+                <strong id="progress-label">—</strong>
             </div>
 
             <div class="progress-track">
@@ -88,28 +97,13 @@
         <div class="panel-heading">
             <div>
                 <h2>Intelligence insights</h2>
-                <p>Sample AI recommendations</p>
+                <p>Insights from your accepted obligations.</p>
             </div>
             <i data-lucide="sparkles"></i>
         </div>
 
-        <div class="insight warning">
-            <i data-lucide="alert-triangle"></i>
-            <div>
-                <h3>Deadline conflict</h3>
-                <p>Scholarship submission and internship registration require attention on the same day.</p>
-                <button data-module="Intelligence graph">
-                    Review conflict →
-                </button>
-            </div>
-        </div>
-
-        <div class="insight positive">
-            <i data-lucide="link"></i>
-            <div>
-                <h3>Shared requirement</h3>
-                <p>Your academic documents may be reused across multiple applications.</p>
-            </div>
+        <div id="dashboard-insights">
+            <p>Loading task insights...</p>
         </div>
 
         <button class="voice-card" data-module="Voice assistant">
@@ -133,25 +127,16 @@
         <a href="/documents">View documents →</a>
     </div>
 
-    <div class="document-grid">
-        {% for name, category in [
-            ("Internship notice", "Career"),
-            ("Scholarship notification", "Finance"),
-            ("Examination timetable", "Academic")
-        ] %}
-        <article class="document-card">
-            <i data-lucide="file-text"></i>
-            <div>
-                <h3>{{ name }}</h3>
-                <p>{{ category }} · Sample document</p>
-            </div>
-        </article>
-        {% endfor %}
+    <div class="document-grid" id="recent-documents">
+        <p>Loading your documents...</p>
     </div>
 </section>
 
 <footer class="page-footer">
     NoticeDone — From Notice to Action. From Action to Done.
 </footer>
+
+<script src="{{ url_for('static', filename='js/api.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
 
 {% endblock %}
