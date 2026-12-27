@@ -281,7 +281,50 @@ class DatabaseService:
                 saved_ids.append(obligation_id)
 
         return saved_ids
+    def get_obligations_by_review_status(self, review_status):
+        allowed_statuses = {
+            "accepted",
+            "rejected",
+            "pending"
+        }
 
+        if review_status not in allowed_statuses:
+            raise ValueError("Invalid review status.")
+
+        with self.get_connection() as connection:
+            rows = connection.execute("""
+                SELECT obligations.*
+                FROM obligations
+                INNER JOIN documents
+                    ON obligations.document_id = documents.document_id
+                WHERE obligations.review_status = ?
+                ORDER BY obligations.created_at ASC
+            """, (review_status,)).fetchall()
+
+            results = []
+
+            for row in rows:
+                obligation = dict(row)
+
+                obligation["required_actions"] = self._decode_json(
+                    obligation.get("required_actions"), []
+                )
+
+                obligation["dependencies"] = self._decode_json(
+                    obligation.get("dependencies"), []
+                )
+
+                obligation["requires_confirmation"] = bool(
+                    obligation.get("requires_confirmation")
+                )
+
+                obligation["is_duplicate"] = bool(
+                    obligation.get("is_duplicate")
+                )
+
+                results.append(obligation)
+
+            return results
     def get_obligations(self, document_id):
         with self.get_connection() as connection:
             rows = connection.execute("""
@@ -369,6 +412,7 @@ class DatabaseService:
                 UPDATE obligations
                 SET status = ?
                 WHERE obligation_id = ?
+                    AND review_status = 'accepted'
             """, (status, obligation_id))
 
             connection.commit()

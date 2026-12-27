@@ -254,6 +254,54 @@ def analyze_document():
 
 
 # --------------------------------------------------
+# GET GLOBAL OBLIGATIONS BY REVIEW STATUS
+# --------------------------------------------------
+
+@document_bp.route("/obligations", methods=["GET"])
+def get_global_obligations():
+
+    review_status = request.args.get(
+        "review_status", "accepted"
+    ).strip().lower()
+
+    allowed_review_statuses = {
+        "accepted",
+        "rejected",
+        "pending"
+    }
+
+    if review_status not in allowed_review_statuses:
+        return jsonify({
+            "success": False,
+            "error": "Invalid review_status. Use accepted, rejected, or pending."
+        }), 400
+
+    try:
+        database = current_app.extensions["database_service"]
+
+        obligations = database.get_obligations_by_review_status(
+            review_status
+        )
+
+        return jsonify({
+            "success": True,
+            "review_status": review_status,
+            "total_obligations": len(obligations),
+            "data": obligations
+        }), 200
+
+    except Exception:
+        current_app.logger.exception(
+            "Global obligation retrieval failed"
+        )
+
+        return jsonify({
+            "success": False,
+            "error": "Unable to retrieve obligations"
+        }), 500
+
+
+# --------------------------------------------------
 # GET DOCUMENT OBLIGATIONS
 # --------------------------------------------------
 
@@ -339,7 +387,22 @@ def update_obligation_status(obligation_id):
             "error": "Invalid status"
         }), 400
 
+
     database = current_app.extensions["database_service"]
+
+    obligation = database.get_obligation(obligation_id)
+
+    if obligation is None:
+        return jsonify({
+            "success": False,
+            "error": "Obligation not found"
+        }), 404
+
+    if obligation.get("review_status") != "accepted":
+        return jsonify({
+            "success": False,
+            "error": "Only accepted obligations can have their task status updated"
+        }), 403
 
     updated = database.update_obligation_status(
         obligation_id,

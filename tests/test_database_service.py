@@ -72,6 +72,7 @@ class TestDatabaseService(unittest.TestCase):
             ["Complete form"]
         )
 
+
     def test_update_obligation_status(self):
         saved_ids = self.database.save_obligations(
             self.document_id,
@@ -80,6 +81,13 @@ class TestDatabaseService(unittest.TestCase):
                 "priority": "high"
             }]
         )
+
+        # Accept the obligation before updating its task status.
+        accepted = self.database.update_review_status(
+            saved_ids[0],
+            "accepted"
+        )
+        self.assertTrue(accepted)
 
         updated = self.database.update_obligation_status(
             saved_ids[0],
@@ -93,6 +101,50 @@ class TestDatabaseService(unittest.TestCase):
         )
 
         self.assertEqual(results[0]["status"], "completed")
+
+    def test_pending_obligation_status_cannot_be_updated(self):
+        saved_ids = self.database.save_obligations(
+            self.document_id,
+            [{
+                "title": "Pending application",
+                "priority": "high"
+            }]
+        )
+
+        updated = self.database.update_obligation_status(
+            saved_ids[0],
+            "completed"
+        )
+
+        self.assertFalse(updated)
+
+        obligation = self.database.get_obligation(saved_ids[0])
+        self.assertEqual(obligation["status"], "pending")
+
+
+    def test_rejected_obligation_status_cannot_be_updated(self):
+        saved_ids = self.database.save_obligations(
+            self.document_id,
+            [{
+                "title": "Rejected application",
+                "priority": "high"
+            }]
+        )
+
+        self.database.update_review_status(
+            saved_ids[0],
+            "rejected"
+        )
+
+        updated = self.database.update_obligation_status(
+            saved_ids[0],
+            "completed"
+        )
+
+        self.assertFalse(updated)
+
+        obligation = self.database.get_obligation(saved_ids[0])
+        self.assertEqual(obligation["status"], "pending")
 
     def test_invalid_status_rejected(self):
         with self.assertRaises(ValueError):

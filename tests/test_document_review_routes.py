@@ -89,6 +89,192 @@ def test_invalid_review_decision(client):
     assert response.json["success"] is False
 
 
+def test_global_accepted_obligations_across_multiple_documents(client):
+    test_client, database, obligation_ids = client
+
+    # Accept an obligation from the first document.
+    database.update_review_status(obligation_ids[0], "accepted")
+
+    # Create a second document.
+    second_document_id = "global-test-document-002"
+
+    database.save_document(
+        document_id=second_document_id,
+        filename="second_notice.pdf",
+        extracted_text="Submit the second application."
+    )
+
+    second_ids = database.save_obligations(
+        second_document_id,
+        [{
+            "title": "Submit second application",
+            "priority": "medium"
+        }]
+    )
+
+    database.update_review_status(second_ids[0], "accepted")
+
+    response = test_client.get(
+        "/api/documents/obligations?review_status=accepted"
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert response.json["total_obligations"] == 2
+
+    returned_ids = {
+        item["obligation_id"] for item in response.json["data"]
+    }
+
+    assert obligation_ids[0] in returned_ids
+    assert second_ids[0] in returned_ids
+
+
+def test_global_obligations_invalid_review_status(client):
+    test_client, database, obligation_ids = client
+
+    response = test_client.get(
+        "/api/documents/obligations?review_status=invalid"
+    )
+
+    assert response.status_code == 400
+    assert response.json["success"] is False
+
+
+def test_global_obligations_empty_results(client):
+    test_client, database, obligation_ids = client
+
+    # Fixture obligations are pending, so no rejected obligations exist.
+    response = test_client.get(
+        "/api/documents/obligations?review_status=rejected"
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert response.json["total_obligations"] == 0
+    assert response.json["data"] == []
+
+
+def test_global_obligations_exclude_deleted_documents(client):
+    test_client, database, obligation_ids = client
+
+    document_id = "deleted-global-test-document"
+
+    database.save_document(
+        document_id=document_id,
+        filename="deleted_notice.pdf",
+        extracted_text="Test deleted document."
+    )
+
+    saved_ids = database.save_obligations(
+        document_id,
+        [{
+            "title": "Deleted document obligation",
+            "priority": "high"
+        }]
+    )
+
+    database.update_review_status(saved_ids[0], "accepted")
+
+    # Delete the document through the API.
+    delete_response = test_client.delete(
+        f"/api/documents/{document_id}"
+    )
+    assert delete_response.status_code == 200
+
+    # Check global accepted obligations.
+    response = test_client.get(
+        "/api/documents/obligations?review_status=accepted"
+    )
+
+    assert response.status_code == 200
+
+    returned_ids = {
+        item["obligation_id"] for item in response.json["data"]
+    }
+
+    assert saved_ids[0] not in returned_ids
+
+def test_accepted_obligation_task_status_can_be_updated(client):
+    test_client, database, obligation_ids = client
+
+    obligation_id = obligation_ids[0]
+
+    # First accept the obligation.
+    review_response = test_client.patch(
+        f"/api/documents/obligations/{obligation_id}/review",
+        json={"decision": "accepted"}
+    )
+    assert review_response.status_code == 200
+
+    # Then update its task status.
+    response = test_client.patch(
+        f"/api/documents/obligations/{obligation_id}/status",
+        json={"status": "completed"}
+    )
+
+    assert response.status_code == 200
+    assert response.json["success"] is True
+    assert response.json["status"] == "completed"
+
+
+def test_pending_obligation_task_status_is_forbidden(client):
+    test_client, database, obligation_ids = client
+
+    response = test_client.patch(
+        f"/api/documents/obligations/{obligation_ids[0]}/status",
+        json={"status": "completed"}
+    )
+
+    assert response.status_code == 403
+    assert response.json["success"] is False
+
+
+def test_rejected_obligation_task_status_is_forbidden(client):
+    test_client, database, obligation_ids = client
+
+    obligation_id = obligation_ids[0]
+
+    review_response = test_client.patch(
+        f"/api/documents/obligations/{obligation_id}/review",
+        json={"decision": "rejected"}
+    )
+    assert review_response.status_code == 200
+
+    response = test_client.patch(
+        f"/api/documents/obligations/{obligation_id}/status",
+        json={"status": "completed"}
+    )
+
+    assert response.status_code == 403
+    assert response.json["success"] is False
+
+
+def test_nonexistent_obligation_task_status_returns_404(client):
+    test_client, database, obligation_ids = client
+
+    response = test_client.patch(
+        "/api/documents/obligations/nonexistent-id/status",
+        json={"status": "completed"}
+    )
+
+    assert response.status_code == 404
+    assert response.json["success"] is False
+
+
+def test_invalid_task_status_returns_400(client):
+    test_client, database, obligation_ids = client
+
+    response = test_client.patch(
+        f"/api/documents/obligations/{obligation_ids[0]}/status",
+        json={"status": "finished"}
+    )
+
+    assert response.status_code == 400
+    assert response.json["success"] is False
+
+
+
 def test_edit_obligation(client):
     test_client, database, obligation_ids = client
 
