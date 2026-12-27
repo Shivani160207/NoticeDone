@@ -21,6 +21,22 @@ document.addEventListener("DOMContentLoaded", () => {
     let generation = 0;
     let savedDocuments = [];
     let activeDocumentId = null;
+    const reviewErrors = new Map();
+
+    function setEditError(message = "") {
+        let panel = $("edit-obligation-error");
+
+        if (!panel) {
+            panel = document.createElement("div");
+            panel.id = "edit-obligation-error";
+            panel.className = "obligation-inline-error";
+            panel.setAttribute("role", "alert");
+            $("edit-obligation-form").prepend(panel);
+        }
+
+        panel.textContent = message;
+        panel.hidden = !message;
+    }
 
     function refreshIcons() {
         if (window.lucide) {
@@ -231,6 +247,13 @@ document.addEventListener("DOMContentLoaded", () => {
                     </button>
 
                 </div>
+
+                ${reviewErrors.has(item.id) ? `
+                    <div class="obligation-inline-error"
+                         role="alert">
+                        ${escapeHTML(reviewErrors.get(item.id))}
+                    </div>
+                ` : ""}
 
             </article>
         `).join("");
@@ -490,6 +513,7 @@ async function startAnalysis() {
 
         analysing = true;
         const currentGeneration = ++generation;
+        reviewErrors.clear();
 
         analyseButton.disabled = true;
         workspace.hidden = false;
@@ -641,6 +665,7 @@ async function startAnalysis() {
         $("edit-obligation-priority").value =
             item.priority;
 
+        setEditError();
         dialog.showModal();
     }
 
@@ -712,6 +737,7 @@ async function startAnalysis() {
 
             item.status = saved.review_status;
             item.taskStatus = saved.status;
+            reviewErrors.delete(item.id);
 
             notify(
                 `Obligation ${saved.review_status} successfully.`
@@ -720,10 +746,12 @@ async function startAnalysis() {
         } catch (error) {
             if (currentGeneration !== generation) return;
 
-            notify(
-                error.message ||
-                "Unable to save review decision."
-            );
+            const message =
+                "Could not save your review. " +
+                (error.message || "Please try again.");
+
+            reviewErrors.set(item.id, message);
+            notify(message);
 
             console.error(error);
 
@@ -753,7 +781,9 @@ async function startAnalysis() {
                 $("edit-obligation-title").value.trim();
 
             if (!title) {
-                notify("Please enter an obligation title.");
+                setEditError(
+                    "Please enter an obligation title."
+                );
                 return;
             }
 
@@ -821,6 +851,7 @@ async function startAnalysis() {
                 item.status = saved.review_status;
                 item.taskStatus = saved.status;
 
+                setEditError();
                 dialog.close();
 
                 notify("Obligation changes saved successfully.");
@@ -828,10 +859,12 @@ async function startAnalysis() {
             } catch (error) {
                 if (currentGeneration !== generation) return;
 
-                notify(
-                    error.message ||
-                    "Unable to save obligation changes."
-                );
+                const message =
+                    "Could not save your changes. " +
+                    (error.message || "Please try again.");
+
+                setEditError(message);
+                notify(message);
 
                 console.error(error);
 
@@ -918,6 +951,7 @@ async function startAnalysis() {
 
         analysing = true;
         const currentGeneration = ++generation;
+        reviewErrors.clear();
 
         workspace.hidden = false;
         loading.hidden = false;
