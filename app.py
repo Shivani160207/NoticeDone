@@ -55,6 +55,10 @@ def create_app():
         return render_template("planner.html")
 
     # Obligation Intelligence Graph workspace.
+    @app.route("/voice")
+    def voice_assistant():
+        return render_template("voice.html")
+
     @app.route("/graph")
     def intelligence_graph():
         return render_template("graph.html")

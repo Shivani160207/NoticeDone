@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Voice Assistant | NoticeDone{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/voice.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="voice-page">
+    <header class="voice-heading">
+        <p class="voice-eyebrow">MULTILINGUAL VOICE INTELLIGENCE</p>
+        <h1>Let your voice lead.</h1>
+        <p>Speak naturally. Turn your thoughts into words.</p>
+    </header>
+
+    <div class="voice-panel">
+        <label for="voice-language">Choose your language</label>
+        <select id="voice-language">
+            <option value="english">English</option>
+            <option value="hindi">हिन्दी — Hindi</option>
+            <option value="kannada">ಕನ್ನಡ — Kannada</option>
+        </select>
+        <p class="voice-muted">
+            Speech recognition and playback powered by Sarvam AI.
+        </p>
+    </div>
+
+    <div class="voice-grid">
+        <section class="voice-panel voice-record-panel">
+            <div class="voice-mic">
+                <i data-lucide="mic"></i>
+            </div>
+
+            <h2 id="voice-record-title">Ready to listen</h2>
+            <p class="voice-muted">
+                Record your voice or select an existing audio file.
+            </p>
+
+            <div class="voice-actions">
+                <button id="voice-start" class="voice-primary">
+                    Start recording
+                </button>
+                <button id="voice-stop" disabled>
+                    Stop recording
+                </button>
+            </div>
+
+            <label for="voice-file">Or upload audio</label>
+            <input id="voice-file" type="file" accept="audio/*,.webm,.mp4">
+            <audio id="voice-recorded" controls hidden></audio>
+
+            <button id="voice-transcribe" class="voice-primary" disabled>
+                Transcribe audio
+            </button>
+        </section>
+
+        <section class="voice-panel">
+            <h2>Your transcript</h2>
+            <p class="voice-muted">
+                Review or edit the transcription before generating speech.
+            </p>
+
+            <textarea id="voice-text" maxlength="3000"
+                      placeholder="Your transcript will appear here. You can also type your own text."></textarea>
+
+            <div class="voice-actions">
+                <button id="voice-speak" class="voice-primary">
+                    Generate speech
+                </button>
+                <button id="voice-clear">Clear</button>
+            </div>
+
+            <audio id="voice-output" controls hidden></audio>
+
+            <p id="voice-detected" class="voice-muted"></p>
+        </section>
+    </div>
+
+    <p id="voice-feedback" role="status" aria-live="polite">
+        Ready when you are.
+    </p>
+
+    <p class="voice-muted">
+        Audio and text are sent to Sarvam AI only when you request
+        transcription or speech generation.
+    </p>
+
+    <a href="/planner">Open your Smart Planner</a>
+</section>
+
+<script defer src="{{ url_for('static', filename='js/voice.js') }}"></script>
+{% endblock %}

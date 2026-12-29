@@ -41,9 +41,9 @@
 
             <p class="nav-label">AI & AUTOMATION</p>
 
-            <button data-module="Voice assistant">
+            <a href="/voice" class="{{ 'active' if request.path == '/voice' else '' }}">
                 <i data-lucide="mic"></i> Voice assistant
-            </button>
+            </a>
             <button data-module="Approvals">
                 <i data-lucide="shield-check"></i> Approvals
             </button>
