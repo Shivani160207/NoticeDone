@@ -283,6 +283,10 @@
         refresh.disabled = true;
 
         setFeedback("Preparing your action plan...");
+        window.NoticeDoneDailyUI?.clear(
+            "Refreshing your daily plan..."
+        );
+
 
         try {
             if (!window.NoticeDoneAPI ||
@@ -298,12 +302,24 @@
 
             renderPlan(plan);
 
+            try {
+                window.NoticeDoneDailyUI?.update(plan);
+            } catch (dailyError) {
+                console.error("Daily Planner:", dailyError);
+                window.NoticeDoneDailyUI?.clear(
+                    "Daily planning is temporarily unavailable."
+                );
+            }
+
+
             setFeedback("");
 
         } catch (error) {
             console.error("Smart Planner:", error);
 
             clearPlan();
+            window.NoticeDoneDailyUI?.clear();
+
 
             setFeedback(
                 "Unable to load your action plan. " +

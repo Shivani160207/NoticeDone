@@ -1,0 +1,226 @@
+<section class="daily-planner panel"
+         id="daily-planner"
+         aria-labelledby="daily-heading">
+
+    <div class="daily-heading">
+        <div>
+            <span class="eyebrow">YOUR DAILY FOCUS</span>
+            <h2 id="daily-heading">Make today manageable.</h2>
+            <p>
+                Small steps. Meaningful progress.
+                A plan that fits your day.
+            </p>
+        </div>
+
+        <div class="daily-heading-icon" aria-hidden="true">
+            <i data-lucide="calendar-check"></i>
+        </div>
+    </div>
+
+    <form id="daily-form">
+
+        <fieldset class="daily-fieldset">
+            <legend>How much time do you have today?</legend>
+
+            <div class="daily-presets">
+                <button type="button" data-minutes="30"
+                        aria-pressed="false">30 min</button>
+                <button type="button" data-minutes="60"
+                        aria-pressed="true">1 hour</button>
+                <button type="button" data-minutes="120"
+                        aria-pressed="false">2 hours</button>
+                <button type="button" data-minutes="180"
+                        aria-pressed="false">3 hours</button>
+            </div>
+
+            <label class="daily-custom-time">
+                Available minutes
+                <input id="daily-minutes"
+                       type="number"
+                       min="1"
+                       max="1440"
+                       step="1"
+                       value="60"
+                       required>
+            </label>
+        </fieldset>
+
+        <fieldset class="daily-fieldset">
+            <legend>How are you feeling today?</legend>
+
+            <div class="daily-energy-grid">
+
+                <label class="daily-energy-option">
+                    <input type="radio"
+                           name="daily-energy"
+                           value="gentle">
+                    <span class="daily-energy-content">
+                        <i data-lucide="leaf"></i>
+                        <strong>Gentle</strong>
+                        <small>One step at a time</small>
+                    </span>
+                </label>
+
+                <label class="daily-energy-option">
+                    <input type="radio"
+                           name="daily-energy"
+                           value="balanced"
+                           checked>
+                    <span class="daily-energy-content">
+                        <i data-lucide="coffee"></i>
+                        <strong>Balanced</strong>
+                        <small>A manageable pace</small>
+                    </span>
+                </label>
+
+                <label class="daily-energy-option">
+                    <input type="radio"
+                           name="daily-energy"
+                           value="focused">
+                    <span class="daily-energy-content">
+                        <i data-lucide="zap"></i>
+                        <strong>Focused</strong>
+                        <small>Ready for important work</small>
+                    </span>
+                </label>
+
+            </div>
+
+            <p id="daily-energy-guidance"
+               class="daily-helper">
+                Maintain a realistic and manageable workload.
+            </p>
+        </fieldset>
+
+        <div class="daily-estimates-section">
+            <h3>Estimate your tasks</h3>
+            <p class="daily-helper">
+                Enter your own estimated minutes.
+                You can adjust them whenever you need.
+            </p>
+
+            <div id="daily-estimates">
+                <p class="planner-empty">
+                    Waiting for your actionable obligations...
+                </p>
+            </div>
+        </div>
+
+        <div class="daily-form-actions">
+            <button type="submit"
+                    id="daily-build"
+                    class="primary-button"
+                    disabled>
+                <i data-lucide="calendar-check"></i>
+                Build my daily plan
+            </button>
+
+            <button type="button"
+                    id="daily-reset"
+                    class="secondary-button"
+                    disabled>
+                Reset preferences
+            </button>
+        </div>
+
+    </form>
+
+    <div id="daily-feedback"
+         role="status"
+         aria-live="polite"></div>
+
+    <div id="daily-results" hidden>
+
+        <div class="daily-summary">
+
+            <article class="daily-metric">
+                <span>Allocated time</span>
+                <strong id="daily-allocated">0 min</strong>
+            </article>
+
+            <article class="daily-metric">
+                <span>Time remaining</span>
+                <strong id="daily-remaining">0 min</strong>
+            </article>
+
+            <article class="daily-metric">
+                <span>Focus tasks</span>
+                <strong id="daily-focus-count">0</strong>
+            </article>
+
+        </div>
+
+        <div class="daily-progress">
+            <div class="daily-progress-label">
+                <span>Time allocation</span>
+                <strong id="daily-progress-text">0%</strong>
+            </div>
+
+            <progress id="daily-progress-bar"
+                      value="0"
+                      max="100"
+                      aria-label="Daily time allocation">
+            </progress>
+        </div>
+
+        <section id="daily-urgent-section"
+                 class="daily-urgent"
+                 hidden>
+            <h3>
+                <i data-lucide="alert-circle"></i>
+                Needs your attention
+            </h3>
+            <p class="daily-helper">
+                Urgent obligations outside your allocated plan.
+            </p>
+            <div id="daily-urgent-list"></div>
+        </section>
+
+        <div class="daily-result-grid">
+
+            <section class="daily-result-panel">
+                <h3>
+                    <i data-lucide="circle-check"></i>
+                    Focus today
+                </h3>
+                <div id="daily-focus-list"></div>
+            </section>
+
+            <section class="daily-result-panel">
+                <h3>
+                    <i data-lucide="calendar-clock"></i>
+                    Plan for later
+                </h3>
+                <div id="daily-later-list"></div>
+            </section>
+
+            <section class="daily-result-panel">
+                <h3>
+                    <i data-lucide="clock"></i>
+                    Needs an estimate
+                </h3>
+                <div id="daily-estimate-list"></div>
+            </section>
+
+            <section class="daily-result-panel">
+                <h3>
+                    <i data-lucide="lock"></i>
+                    Waiting on prerequisites
+                </h3>
+                <div id="daily-blocked-list"></div>
+            </section>
+
+        </div>
+
+    </div>
+
+    <div class="daily-privacy">
+        <i data-lucide="shield-check"></i>
+        <p>
+            Your preferences stay in this browser.
+            This plan is a suggestion, not an automatic
+            change to your obligations.
+        </p>
+    </div>
+
+</section>
