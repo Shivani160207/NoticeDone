@@ -2,7 +2,7 @@
 import os
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 import html
 from sarvamai import SarvamAI
 
@@ -54,13 +54,54 @@ STRICT RULES:
 1. Only use information present in the document.
 2. Never invent deadlines, dates or requirements.
 3. Copy source_evidence VERBATIM from the document.
-4. Preserve the original wording, punctuation and numbers.
+4. Preserve original wording, punctuation and numbers.
 5. Distinguish submission deadlines from event dates.
 6. Identify eligibility requirements separately.
-7. Identify dependencies only when supported by the text.
+7. Identify dependencies only when explicitly supported by the text.
 8. If a date is ambiguous, return null and require confirmation.
-9. Use ISO date format YYYY-MM-DD when the date is clear.
+9. Use ISO date format YYYY-MM-DD only when the date is unambiguous.
 10. Return ONLY valid JSON. No markdown or explanations.
+
+OVERDUE DEADLINE HANDLING:
+
+11. Never discard an original deadline merely because it has passed.
+12. If an obligation remains outstanding, preserve its historical deadline.
+13. Instructions such as "submit immediately", "submit without further delay",
+    or "contact the office urgently" do not create a new calendar deadline.
+14. If a missed-deadline instruction follows the original deadline in another
+    sentence, connect both statements to the same obligation when supported.
+15. Preserve both the original deadline and the subsequent instruction.
+16. Do not confuse an expired deadline with a missing deadline.
+
+EVIDENCE COMPLETENESS:
+
+17. Evidence must include the action and its relevant deadline context.
+18. Include consecutive source sentences when they jointly establish an
+    obligation, deadline, prerequisite or missed-deadline instruction.
+19. Do not omit mandatory instructions that change what the user must do.
+20. Do not combine unrelated document sections into one obligation.
+21. If evidence is incomplete or ambiguous, set requires_confirmation to true.
+22. Never claim evidence supports a deadline unless the deadline wording
+    appears in the supplied document.
+
+OBLIGATION CLASSIFICATION:
+
+23. Distinguish mandatory requirements from optional recommendations.
+24. Do not convert optional activities into mandatory obligations.
+25. Preserve explicit prerequisites and dependencies.
+26. Keep eligibility conditions separate from actionable obligations.
+27. Distinguish application submission deadlines from interview dates,
+    examination dates, event dates and announcement dates.
+
+CONFIDENCE:
+
+28. Confidence is an internal model estimate, not a calibrated probability.
+29. Use lower confidence and require confirmation when dates, dependencies
+    or obligation meaning are ambiguous.
+
+Do not treat every event date as a submission deadline.
+Do not create tasks from general information.
+
 
 Use this structure:
 
@@ -202,6 +243,69 @@ Extract all actionable obligations and return JSON.
                     f"Evidence does not match source text "
                     f"for obligation {index}: {evidence}"
                 )
+            # Verify that an extracted deadline is supported by its evidence.
+            deadline = obligation["deadline"]
+            deadline_text = obligation.get("deadline_text")
+
+            if deadline is not None:
+                if not isinstance(deadline, str):
+                    raise ValueError(
+                        f"Invalid deadline type for obligation {index}"
+                    )
+
+                try:
+                    date.fromisoformat(deadline)
+                except ValueError as error:
+                    raise ValueError(
+                        f"Invalid deadline for obligation {index}"
+                    ) from error
+
+                if not isinstance(deadline_text, str) or not deadline_text.strip():
+                    raise ValueError(
+                        f"Missing original deadline wording for obligation {index}"
+                    )
+
+                normalized_deadline_text = self.normalize_text(deadline_text)
+
+                if normalized_deadline_text not in normalized_evidence:
+                    raise ValueError(
+                        f"Deadline wording is missing from evidence "
+                        f"for obligation {index}"
+                    )
+                # Compare the original date wording with the ISO date.
+                supported_formats = (
+                    "%d %B %Y",
+                    "%d %b %Y",
+                    "%B %d, %Y",
+                    "%b %d, %Y",
+                    "%Y-%m-%d",
+                    "%d-%m-%Y",
+                    "%d/%m/%Y",
+                )
+
+                parsed_deadline = None
+
+                for date_format in supported_formats:
+                    try:
+                        parsed_deadline = datetime.strptime(
+                            deadline_text.strip(),
+                            date_format
+                        ).date()
+                        break
+                    except ValueError:
+                        continue
+
+                if parsed_deadline is None:
+                    raise ValueError(
+                        f"Unsupported deadline wording format "
+                        f"for obligation {index}: {deadline_text}"
+                    )
+
+                if parsed_deadline != date.fromisoformat(deadline):
+                    raise ValueError(
+                        f"Deadline does not match original date wording "
+                        f"for obligation {index}"
+                    )
 
             if obligation["priority"] not in (
                 "high", "medium", "low"
@@ -217,15 +321,5 @@ Extract all actionable obligations and return JSON.
                 raise ValueError(
                     "Confidence must be between 0 and 1"
                 )
-
-            deadline = obligation["deadline"]
-
-            if deadline is not None:
-                try:
-                    date.fromisoformat(deadline)
-                except (TypeError, ValueError) as error:
-                    raise ValueError(
-                        f"Invalid deadline for obligation {index}"
-                    ) from error
 
         return True
