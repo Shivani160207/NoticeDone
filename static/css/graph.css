@@ -434,3 +434,24 @@
         height: 44px;
     }
 }
+
+.graph-feedback[data-state="loading"] {
+    background: #f1f2ed;
+    border-color: #dfe5dc;
+    color: #68796d;
+}
+
+.graph-feedback[data-state="error"] {
+    background: #f9e9e5;
+    border-color: #e7bcb3;
+    color: #934b40;
+}
+
+.graph-button:not(:disabled) {
+    cursor: pointer;
+}
+
+.graph-button:not(:disabled):hover {
+    background: #edf3e9;
+    border-color: #819d8a;
+}

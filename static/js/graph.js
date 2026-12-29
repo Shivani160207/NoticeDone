@@ -1,55 +1,85 @@
 (function () {
     "use strict";
 
-    const documents = [
-        {
-            document_id: "preview-notice",
-            title: "Internship Notice"
-        }
-    ];
+    const api = window.NoticeDoneAPI;
 
-    const defaults = {
-        document_id: "preview-notice",
-        review_status: "accepted",
-        status: "pending",
-        priority: "medium",
-        effective_priority: "medium",
-        urgency: "upcoming",
-        days_remaining: 5,
-        dependencies: []
+    const elements = {
+        feedback: document.getElementById("graph-feedback"),
+        svg: document.getElementById("graph-svg"),
+        viewport: document.getElementById("graph-viewport"),
+        empty: document.getElementById("graph-empty"),
+        refresh: document.getElementById("graph-refresh"),
+        relationships: document.getElementById(
+            "graph-relationship-list"
+        )
     };
 
-    const obligations = [
-        {
-            ...defaults,
-            obligation_id: "preview-registration",
-            title: "Submit internship registration",
-            priority: "high",
-            effective_priority: "high",
-            urgency: "due_today",
-            days_remaining: 0
-        },
-        {
-            ...defaults,
-            obligation_id: "preview-resume",
-            title: "Upload updated resume"
-        },
-        {
-            ...defaults,
-            obligation_id: "preview-orientation",
-            title: "Attend internship orientation",
-            dependencies: ["preview-registration"]
-        }
-    ];
+    let navigation = null;
+    let loading = false;
 
-    function setCounter(id, value) {
-        document.getElementById(id).textContent = value;
+    const counters = {
+        documents: "graph-documents",
+        obligations: "graph-obligations",
+        dependencies: "graph-dependencies",
+        blocked: "graph-blocked"
+    };
+
+    function setCounters(summary = null) {
+        Object.entries(counters).forEach(([key, id]) => {
+            document.getElementById(id).textContent =
+                summary ? summary[key] : "—";
+        });
+    }
+
+    function setFeedback(message, state = "normal") {
+        elements.feedback.textContent = message;
+        elements.feedback.dataset.state = state;
+    }
+
+    function setEmpty(title, description) {
+        elements.empty.querySelector("h3").textContent = title;
+        elements.empty.querySelector("p").textContent = description;
+        elements.empty.hidden = false;
+    }
+
+    function setRelationshipMessage(message) {
+        const paragraph = document.createElement("p");
+        paragraph.className = "graph-muted";
+        paragraph.textContent = message;
+
+        elements.relationships.replaceChildren(paragraph);
+    }
+
+    function clearGraph() {
+        if (navigation) {
+            navigation.destroy();
+            navigation = null;
+        }
+
+        elements.svg.setAttribute("hidden", "");
+        elements.viewport.replaceChildren();
+
+        document.getElementById(
+            "graph-zoom-level"
+        ).textContent = "100%";
+
+        [
+            "graph-zoom-in",
+            "graph-zoom-out",
+            "graph-fit",
+            "graph-reset"
+        ].forEach(id => {
+            document.getElementById(id).disabled = true;
+        });
     }
 
     function renderRelationships(graph) {
-        const container = document.getElementById(
-            "graph-relationship-list"
-        );
+        if (!graph.edges.length) {
+            setRelationshipMessage(
+                "No obligation relationships are available yet."
+            );
+            return;
+        }
 
         const nodes = new Map(
             graph.nodes.map(node => [node.id, node])
@@ -68,7 +98,9 @@
 
             const relationship = edge.type === "source"
                 ? "contains"
-                : "is required before";
+                : source.type === "unresolved"
+                    ? "is an unresolved prerequisite for"
+                    : "is required before";
 
             item.textContent =
                 `${source.label} ${relationship} ${target.label}`;
@@ -80,67 +112,145 @@
             list.appendChild(item);
         });
 
-        container.replaceChildren(list);
+        elements.relationships.replaceChildren(list);
     }
 
-    function initialize() {
-        const feedback = document.getElementById("graph-feedback");
-        const svg = document.getElementById("graph-svg");
-        const viewport = document.getElementById("graph-viewport");
-        const empty = document.getElementById("graph-empty");
+    function normalizeDocuments(documents) {
+        if (!Array.isArray(documents)) {
+            throw new Error("Invalid document history response.");
+        }
+
+        return documents.map(document => ({
+            ...document,
+            title:
+                document.document_title ||
+                document.title ||
+                document.filename ||
+                "Untitled document"
+        }));
+    }
+
+    async function loadGraph() {
+        if (loading) return;
+
+        loading = true;
+        elements.refresh.disabled = true;
 
         try {
+            clearGraph();
+            setCounters();
+
+            setFeedback(
+                "Loading your saved documents and obligations...",
+                "loading"
+            );
+
+            setEmpty(
+                "Preparing your network.",
+                "Loading your saved obligation relationships."
+            );
+
+            setRelationshipMessage("Loading relationships...");
+
+            const [documents, obligations] = await Promise.all([
+                api.getDocumentHistory(),
+                api.getAcceptedObligations()
+            ]);
+
             const graph = window.NoticeDoneGraph.buildGraph(
-                documents,
+                normalizeDocuments(documents),
                 obligations
             );
 
+            setCounters(graph.summary);
+            renderRelationships(graph);
+
+            if (!graph.nodes.length) {
+                setEmpty(
+                    "Your network is empty.",
+                    "Upload a document and accept its obligations to begin."
+                );
+
+                setFeedback(
+                    "No saved documents or accepted obligations found.",
+                    "normal"
+                );
+
+                return;
+            }
+
             const layout = window.NoticeDoneGraphRenderer.render(
-                svg,
-                viewport,
+                elements.svg,
+                elements.viewport,
                 graph
             );
 
-            setCounter("graph-documents", graph.summary.documents);
-            setCounter("graph-obligations", graph.summary.obligations);
-            setCounter("graph-dependencies", graph.summary.dependencies);
-            setCounter("graph-blocked", graph.summary.blocked);
+            elements.empty.hidden = true;
+            elements.svg.removeAttribute("hidden");
 
-            renderRelationships(graph);
-
-            empty.hidden = true;
-            svg.removeAttribute("hidden");
-
-            window.NoticeDoneGraphNavigation.attach(
-                svg,
-                viewport,
+            navigation = window.NoticeDoneGraphNavigation.attach(
+                elements.svg,
+                elements.viewport,
                 layout
             );
 
-            feedback.textContent =
-                "Development preview — synthetic test data only. " +
-                "Your saved documents have not been loaded.";
+            const documentCount = graph.summary.documents;
+            const obligationCount = graph.summary.obligations;
 
-            console.info("NoticeDone graph preview:", graph.summary);
+            let message =
+                `Live network: ${documentCount} saved ` +
+                `document${documentCount === 1 ? "" : "s"} · ` +
+                `${obligationCount} accepted ` +
+                `obligation${obligationCount === 1 ? "" : "s"}.`;
+
+            if (graph.summary.unresolved > 0) {
+                message +=
+                    ` ${graph.summary.unresolved} unresolved ` +
+                    "dependency references require attention.";
+            }
+
+            if (graph.summary.missing_documents > 0) {
+                message +=
+                    ` ${graph.summary.missing_documents} source ` +
+                    "document records are unavailable.";
+            }
+
+            setFeedback(message, "normal");
+
+            console.info(
+                "NoticeDone live graph:",
+                graph.summary
+            );
 
         } catch (error) {
-            console.error("Graph preview failed:", error);
+            console.error("Live graph failed:", error);
 
-            svg.setAttribute("hidden", "");
-            empty.hidden = false;
+            clearGraph();
+            setCounters();
 
-            feedback.textContent =
-                "Graph preview could not be rendered.";
+            setEmpty(
+                "Your network is unavailable.",
+                "Refresh to try loading your saved relationships again."
+            );
 
-            [
-                "graph-documents",
-                "graph-obligations",
-                "graph-dependencies",
-                "graph-blocked"
-            ].forEach(id => setCounter(id, "—"));
+            setRelationshipMessage(
+                "Relationships could not be loaded."
+            );
+
+            setFeedback(
+                "Unable to load your obligation network. " +
+                "Please refresh and try again.",
+                "error"
+            );
+
+        } finally {
+            loading = false;
+            elements.refresh.disabled = false;
         }
     }
 
-    initialize();
+    elements.refresh.addEventListener("click", loadGraph);
+
+    loadGraph();
 
 })();
