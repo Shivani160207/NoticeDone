@@ -1,0 +1,330 @@
+(function () {
+    "use strict";
+
+    const byId = id => document.getElementById(id);
+
+    let loading = false;
+
+    const escapeHTML = value =>
+        String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+
+    const formatLabel = value =>
+        String(value || "Unknown")
+            .replace(/_/g, " ")
+            .replace(/^./, char => char.toUpperCase());
+
+    function setText(id, value) {
+        byId(id).textContent = value;
+    }
+
+    function setFeedback(message, error = false) {
+        const element = byId("planner-feedback");
+
+        element.textContent = message;
+        element.classList.toggle("planner-error", error);
+        element.setAttribute("role", error ? "alert" : "status");
+    }
+
+    function refreshIcons() {
+        if (window.lucide) {
+            window.lucide.createIcons();
+        }
+    }
+
+    function tag(label, type = "") {
+        const allowed = [
+            "high", "overdue", "blocked", "ready"
+        ];
+
+        const safeType = allowed.includes(type) ? type : "";
+
+        return `
+            <span class="planner-tag ${safeType}">
+                ${escapeHTML(label)}
+            </span>
+        `;
+    }
+
+    function renderCounters(plan) {
+        setText("planner-ready", plan.ready.length);
+        setText("planner-blocked", plan.blocked.length);
+        setText("planner-total", plan.sequence.length);
+        setText("planner-unresolved", plan.unscheduled.length);
+    }
+
+    function renderRecommendation(plan) {
+        const task = plan.recommended;
+
+        const meta = byId("planner-next-meta");
+        const reasons = byId("planner-next-reasons");
+
+        meta.innerHTML = "";
+        reasons.innerHTML = "";
+
+        if (!task) {
+            if (plan.summary.active === 0) {
+                setText(
+                    "planner-next-title",
+                    "You're all caught up."
+                );
+
+                setText(
+                    "planner-next-description",
+                    "There are no active accepted obligations to plan."
+                );
+            } else {
+                setText(
+                    "planner-next-title",
+                    "Let's resolve your prerequisites."
+                );
+
+                setText(
+                    "planner-next-description",
+                    "Your active obligations are currently blocked."
+                );
+            }
+
+            return;
+        }
+
+        setText("planner-next-title", task.title);
+
+        const actions = Array.isArray(task.required_actions)
+            ? task.required_actions
+            : [];
+
+        setText(
+            "planner-next-description",
+            actions[0] ||
+            task.description ||
+            "This is your highest-ranked actionable obligation."
+        );
+
+        const priority =
+            task.effective_priority || task.priority;
+
+        meta.innerHTML = [
+            tag("Ready to act", "ready"),
+            tag(formatLabel(task.urgency), task.urgency),
+            tag(`${formatLabel(priority)} priority`, priority)
+        ].join("");
+
+        const unlocks = plan.blocked.filter(item =>
+            item.prerequisite_ids.includes(task.obligation_id)
+        );
+
+        const explanation = [
+            ...task.reasons,
+            "No unfinished prerequisites."
+        ];
+
+        if (unlocks.length) {
+            explanation.push(
+                `Completing this resolves a prerequisite for ` +
+                `${unlocks.length} other obligation(s).`
+            );
+        }
+
+        reasons.innerHTML = explanation.map(reason =>
+            `<li>${escapeHTML(reason)}</li>`
+        ).join("");
+    }
+
+    function renderSequence(plan) {
+        const container = byId("planner-sequence");
+
+        if (!plan.sequence.length) {
+            container.innerHTML = `
+                <p class="planner-empty">
+                    No actions can currently be sequenced.
+                </p>
+            `;
+            return;
+        }
+
+        const readyIds = new Set(
+            plan.ready.map(task => task.obligation_id)
+        );
+
+        container.innerHTML = plan.sequence.map(task => {
+            const ready = readyIds.has(task.obligation_id);
+
+            const priority =
+                task.effective_priority || task.priority;
+
+            const deadline =
+                task.deadline ||
+                task.deadline_text ||
+                "No deadline";
+
+            return `
+                <article class="planner-step">
+                    <div class="planner-step-number">
+                        ${task.position}
+                    </div>
+
+                    <div class="planner-step-content">
+                        <h3>${escapeHTML(task.title)}</h3>
+
+                        <p>${escapeHTML(deadline)}</p>
+
+                        <div class="planner-tags">
+                            ${tag(
+                                ready
+                                    ? "Ready to act"
+                                    : "After prerequisites",
+                                ready ? "ready" : "blocked"
+                            )}
+
+                            ${tag(
+                                `${formatLabel(priority)} priority`,
+                                priority
+                            )}
+                        </div>
+
+                        <p>
+                            ${escapeHTML(task.reasons.join(" "))}
+                        </p>
+                    </div>
+                </article>
+            `;
+        }).join("");
+    }
+
+    function renderBlocked(plan) {
+        const container = byId("planner-waiting");
+
+        if (!plan.blocked.length) {
+            container.innerHTML = `
+                <p class="planner-empty">
+                    No blocked obligations.
+                    Your active tasks have no unfinished
+                    or unresolved prerequisites.
+                </p>
+            `;
+            return;
+        }
+
+        const unresolvedIds = new Set(
+            plan.unscheduled.map(task => task.obligation_id)
+        );
+
+        container.innerHTML = plan.blocked.map(task => `
+            <article class="planner-waiting-card">
+                <h3>${escapeHTML(task.title)}</h3>
+
+                <div class="planner-tags">
+                    ${tag(
+                        unresolvedIds.has(task.obligation_id)
+                            ? "Needs resolution"
+                            : "Waiting for prerequisite",
+                        "blocked"
+                    )}
+                </div>
+
+                <ul>
+                    ${task.reasons.map(reason =>
+                        `<li>${escapeHTML(reason)}</li>`
+                    ).join("")}
+                </ul>
+            </article>
+        `).join("");
+    }
+
+    function renderPlan(plan) {
+        renderCounters(plan);
+        renderRecommendation(plan);
+        renderSequence(plan);
+        renderBlocked(plan);
+        refreshIcons();
+    }
+
+    function clearPlan() {
+        [
+            "planner-ready",
+            "planner-blocked",
+            "planner-total",
+            "planner-unresolved"
+        ].forEach(id => setText(id, "—"));
+
+        setText(
+            "planner-next-title",
+            "Plan unavailable"
+        );
+
+        setText(
+            "planner-next-description",
+            "Refresh the plan to retrieve your obligations."
+        );
+
+        [
+            "planner-next-meta",
+            "planner-next-reasons",
+            "planner-sequence",
+            "planner-waiting"
+        ].forEach(id => {
+            byId(id).replaceChildren();
+        });
+    }
+
+    async function loadPlan() {
+        if (loading) return;
+
+        loading = true;
+
+        const refresh = byId("planner-refresh");
+
+        refresh.disabled = true;
+
+        setFeedback("Preparing your action plan...");
+
+        try {
+            if (!window.NoticeDoneAPI ||
+                !window.NoticeDonePlanner) {
+                throw new Error("Planner modules unavailable.");
+            }
+
+            const records =
+                await window.NoticeDoneAPI.getAcceptedObligations();
+
+            const plan =
+                window.NoticeDonePlanner.buildPlan(records);
+
+            renderPlan(plan);
+
+            setFeedback("");
+
+        } catch (error) {
+            console.error("Smart Planner:", error);
+
+            clearPlan();
+
+            setFeedback(
+                "Unable to load your action plan. " +
+                "Please check your connection and try again.",
+                true
+            );
+
+        } finally {
+            loading = false;
+            refresh.disabled = false;
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const refresh = byId("planner-refresh");
+
+        if (!refresh) return;
+
+        refresh.addEventListener("click", loadPlan);
+
+        loadPlan();
+    });
+
+})();

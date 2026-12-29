@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Smart planner | NoticeDone{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/planner.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="planner-workspace">
+
+    <section class="page-heading">
+        <div>
+            <h1>Your next move.</h1>
+            <p>Everything in the right order, one step at a time.</p>
+        </div>
+
+        <button type="button"
+                id="planner-refresh"
+                class="primary-button"
+                disabled>
+            <i data-lucide="refresh-cw"></i>
+            Refresh plan
+        </button>
+    </section>
+
+    <div id="planner-feedback"
+         role="status"
+         aria-live="polite">
+        Preparing your action planner...
+    </div>
+
+    <section class="stats-grid">
+        <article class="stat-card">
+            <i data-lucide="circle-check"></i>
+            <p>Ready to act</p>
+            <strong id="planner-ready">—</strong>
+        </article>
+
+        <article class="stat-card attention">
+            <i data-lucide="lock"></i>
+            <p>Blocked tasks</p>
+            <strong id="planner-blocked">—</strong>
+        </article>
+
+        <article class="stat-card">
+            <i data-lucide="list-ordered"></i>
+            <p>Planned actions</p>
+            <strong id="planner-total">—</strong>
+        </article>
+
+        <article class="stat-card attention">
+            <i data-lucide="alert-circle"></i>
+            <p>Needs resolution</p>
+            <strong id="planner-unresolved">—</strong>
+        </article>
+    </section>
+
+    <section class="planner-hero">
+        <div class="planner-hero-content">
+
+            <span class="eyebrow">
+                YOUR RECOMMENDED NEXT ACTION
+            </span>
+
+            <h2 id="planner-next-title">
+                Preparing your recommendations...
+            </h2>
+
+            <p id="planner-next-description">
+                Your accepted obligations will guide your plan.
+            </p>
+
+            <div id="planner-next-meta"
+                 class="planner-tags"></div>
+
+            <div class="planner-reason-box">
+                <h3>
+                    <i data-lucide="sparkles"></i>
+                    Why this action?
+                </h3>
+
+                <ul id="planner-next-reasons"></ul>
+            </div>
+
+            <a href="/obligations"
+               class="secondary-button">
+                Manage obligations
+                <i data-lucide="arrow-right"></i>
+            </a>
+
+        </div>
+
+        <div class="planner-hero-art"
+             aria-hidden="true">
+            <i data-lucide="route"></i>
+        </div>
+    </section>
+
+    <div class="planner-layout">
+
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Your action sequence</h2>
+                    <p>A suggested order for completing your obligations.</p>
+                </div>
+                <i data-lucide="list-ordered"></i>
+            </div>
+
+            <div id="planner-sequence"
+                 class="planner-sequence">
+                <p class="planner-empty">
+                    Preparing your action sequence...
+                </p>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Waiting on something</h2>
+                    <p>Tasks with unfinished or unresolved prerequisites.</p>
+                </div>
+                <i data-lucide="lock"></i>
+            </div>
+
+            <div id="planner-waiting"
+                 class="planner-waiting">
+                <p class="planner-empty">
+                    Checking task dependencies...
+                </p>
+            </div>
+        </section>
+
+    </div>
+
+    <section class="panel planner-safety">
+        <i data-lucide="shield-check"></i>
+
+        <div>
+            <h3>You remain in control.</h3>
+            <p>
+                This plan is a recommendation.
+                NoticeDone does not complete tasks or
+                execute external actions without your approval.
+            </p>
+        </div>
+    </section>
+
+    <footer class="page-footer">
+        NoticeDone — From Notice to Action. From Action to Done.
+    </footer>
+
+</div>
+
+
+<script src="{{ url_for('static', filename='js/api.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planner-engine.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/planner.js') }}" defer></script>
+
+{% endblock %}

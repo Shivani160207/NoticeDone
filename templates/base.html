@@ -10,6 +10,7 @@
           href="{{ url_for('static', filename='css/style.css') }}">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+    {% block styles %}{% endblock %}
 </head>
 <body>
     <aside class="sidebar" id="sidebar">
@@ -31,9 +32,9 @@
             <button data-module="Intelligence graph">
                 <i data-lucide="network"></i> Intelligence graph
             </button>
-            <button data-module="Smart planner">
+            <a href="/planner" class="{{ 'active' if request.path == '/planner' else '' }}">
                 <i data-lucide="calendar-days"></i> Smart planner
-            </button>
+            </a>
 
             <p class="nav-label">AI & AUTOMATION</p>
 

@@ -48,6 +48,11 @@ def create_app():
     def obligations():
         return render_template("obligations.html")
 
+    # Smart Action Planner workspace.
+    @app.route("/planner")
+    def planner():
+        return render_template("planner.html")
+
     # Backend application information.
     @app.route("/api")
     def home():
