@@ -273,3 +273,18 @@
         min-height: 44px;
     }
 }
+
+/* Resolved and empty warning counters */
+.planner-workspace .stat-card.planner-clear strong,
+.planner-workspace .stat-card.planner-clear > svg {
+    color: var(--jade);
+}
+
+.planner-workspace .planner-tag {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.planner-reason-box li {
+    overflow-wrap: anywhere;
+}

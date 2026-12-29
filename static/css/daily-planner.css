@@ -460,3 +460,58 @@
         min-height: 44px;
     }
 }
+
+/* Phase 3G: Readability and responsive refinement */
+
+.daily-estimate-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.daily-estimate-info strong,
+.daily-estimate-info p,
+.daily-task strong,
+.daily-task p {
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+}
+
+.daily-task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+
+.daily-task-meta span {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.daily-task {
+    min-width: 0;
+}
+
+#daily-feedback {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+#daily-planner .planner-empty {
+    padding: 18px 12px;
+    line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+    .daily-estimate-row {
+        gap: 10px;
+    }
+
+    .daily-estimate-input {
+        flex-shrink: 0;
+    }
+
+    #daily-build,
+    #daily-reset {
+        min-height: 44px;
+    }
+}

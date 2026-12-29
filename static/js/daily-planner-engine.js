@@ -114,10 +114,21 @@
         }));
 
         function flagUrgent(task, reason) {
-            if (urgentStatuses.has(task.urgency)) {
+            const directlyUrgent =
+                urgentStatuses.has(task.urgency);
+
+            const inheritedUrgency =
+                urgentStatuses.has(task.planning_urgency);
+
+            if (directlyUrgent || inheritedUrgency) {
                 urgentAttention.push({
                     ...task,
-                    attention_reason: reason
+                    attention_reason: directlyUrgent
+                        ? reason
+                        : "This prerequisite supports an urgent obligation. " +
+                          (task.estimated_minutes === null
+                              ? "Add a time estimate."
+                              : "Review its place in your daily plan.")
                 });
             }
         }

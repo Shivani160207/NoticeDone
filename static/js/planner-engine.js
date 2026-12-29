@@ -22,18 +22,22 @@
             .replace(/\s+/g, " ")
             .toLowerCase();
 
+    function planningDays(task) {
+        const days = task.planning_days_remaining ??
+            task.days_remaining;
+
+        return Number.isFinite(days) ? days : Infinity;
+    }
+
     function compareTasks(a, b) {
         return (
-            (urgencyRank[b.urgency] || 0) -
-            (urgencyRank[a.urgency] || 0) ||
+            (urgencyRank[b.planning_urgency || b.urgency] || 0) -
+            (urgencyRank[a.planning_urgency || a.urgency] || 0) ||
 
-            (priorityRank[b.effective_priority || b.priority] || 0) -
-            (priorityRank[a.effective_priority || a.priority] || 0) ||
+            (priorityRank[b.planning_priority || b.effective_priority || b.priority] || 0) -
+            (priorityRank[a.planning_priority || a.effective_priority || a.priority] || 0) ||
 
-            (Number.isFinite(a.days_remaining)
-                ? a.days_remaining : Infinity) -
-            (Number.isFinite(b.days_remaining)
-                ? b.days_remaining : Infinity) ||
+            planningDays(a) - planningDays(b) ||
 
             Number(b.status === "in_progress") -
             Number(a.status === "in_progress") ||
@@ -69,6 +73,12 @@
 
         if (task.status === "in_progress") {
             reasons.push("Work has already started.");
+        }
+
+        for (const dependent of task.priority_inherited_from || []) {
+            reasons.push(
+                `Prioritized because it unlocks: ${dependent.title}.`
+            );
         }
 
         return reasons;
@@ -191,10 +201,116 @@
 
         active.forEach(task => visit(task.obligation_id));
 
+        // Inherit ranking only through resolvable dependency chains.
+        const planningTasks = new Map(
+            active.map(task => [
+                task.obligation_id,
+                {
+                    ...task,
+                    planning_urgency: task.urgency,
+                    planning_priority:
+                        task.effective_priority || task.priority,
+                    planning_days_remaining: task.days_remaining,
+                    priority_inherited_from: []
+                }
+            ])
+        );
+
+        const resolvable = new Map();
+
+        function canResolve(id) {
+            if (resolvable.has(id)) {
+                return resolvable.get(id);
+            }
+
+            if (issues.has(id)) {
+                resolvable.set(id, false);
+                return false;
+            }
+
+            // Also protects against recursive cycles.
+            resolvable.set(id, false);
+
+            const result = (edges.get(id) || [])
+                .every(dependency => canResolve(dependency));
+
+            resolvable.set(id, result);
+            return result;
+        }
+
+        for (const dependent of active) {
+            if (!canResolve(dependent.obligation_id)) {
+                continue;
+            }
+
+            const seen = new Set();
+
+            function inherit(id) {
+                if (seen.has(id)) return;
+                seen.add(id);
+
+                const task = planningTasks.get(id);
+                if (!task) return;
+
+                let promoted = false;
+
+                if (
+                    (urgencyRank[dependent.urgency] || 0) >
+                    (urgencyRank[task.planning_urgency] || 0)
+                ) {
+                    task.planning_urgency = dependent.urgency;
+                    promoted = true;
+                }
+
+                const priority =
+                    dependent.effective_priority || dependent.priority;
+
+                if (
+                    (priorityRank[priority] || 0) >
+                    (priorityRank[task.planning_priority] || 0)
+                ) {
+                    task.planning_priority = priority;
+                    promoted = true;
+                }
+
+                if (
+                    Number.isFinite(dependent.days_remaining) &&
+                    dependent.days_remaining < planningDays(task)
+                ) {
+                    task.planning_days_remaining =
+                        dependent.days_remaining;
+                    promoted = true;
+                }
+
+                if (promoted) {
+                    task.priority_inherited_from.push({
+                        obligation_id: dependent.obligation_id,
+                        title: dependent.title,
+                        urgency: dependent.urgency
+                    });
+                }
+
+                for (const prerequisite of edges.get(id) || []) {
+                    inherit(prerequisite);
+                }
+            }
+
+            for (
+                const prerequisite of
+                edges.get(dependent.obligation_id) || []
+            ) {
+                inherit(prerequisite);
+            }
+        }
+
+        const rankedActive = active.map(
+            task => planningTasks.get(task.obligation_id)
+        );
+
         const ready = [];
         const blocked = [];
 
-        for (const task of active) {
+        for (const task of rankedActive) {
             const id = task.obligation_id;
             const prerequisites = edges.get(id) || [];
 
@@ -223,7 +339,7 @@
 
         // Build a proposed sequence without changing task status.
         const remaining = new Map(
-            active.map(task => [task.obligation_id, task])
+            rankedActive.map(task => [task.obligation_id, task])
         );
 
         const scheduled = new Set();

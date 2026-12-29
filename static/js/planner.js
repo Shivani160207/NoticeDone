@@ -19,6 +19,48 @@
             .replace(/_/g, " ")
             .replace(/^./, char => char.toUpperCase());
 
+    function formatDeadline(task) {
+        const value = task.deadline;
+
+        if (typeof value === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            const date = new Date(value + "T00:00:00Z");
+
+            if (!Number.isNaN(date.getTime()) &&
+                date.toISOString().slice(0, 10) === value) {
+                return new Intl.DateTimeFormat("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    timeZone: "UTC"
+                }).format(date);
+            }
+        }
+
+        return value || task.deadline_text ||
+            "No deadline specified";
+    }
+
+    function hasInheritedPriority(task) {
+        return Array.isArray(task.priority_inherited_from) &&
+            task.priority_inherited_from.length > 0;
+    }
+
+    function setCounter(id, value, warning = false) {
+        setText(id, value);
+
+        const card = byId(id).closest(".stat-card");
+
+        if (card) {
+            card.classList.toggle(
+                "attention", warning && value > 0
+            );
+            card.classList.toggle(
+                "planner-clear", warning && value === 0
+            );
+        }
+    }
+
     function setText(id, value) {
         byId(id).textContent = value;
     }
@@ -52,10 +94,10 @@
     }
 
     function renderCounters(plan) {
-        setText("planner-ready", plan.ready.length);
-        setText("planner-blocked", plan.blocked.length);
-        setText("planner-total", plan.sequence.length);
-        setText("planner-unresolved", plan.unscheduled.length);
+        setCounter("planner-ready", plan.ready.length);
+        setCounter("planner-blocked", plan.blocked.length, true);
+        setCounter("planner-total", plan.sequence.length);
+        setCounter("planner-unresolved", plan.unscheduled.length, true);
     }
 
     function renderRecommendation(plan) {
@@ -99,11 +141,25 @@
             ? task.required_actions
             : [];
 
+        const normalizeText = value =>
+            String(value || "").trim().toLowerCase()
+                .replace(/\s+/g, " ")
+                .replace(/[.!?]+$/, "");
+
+        const description = [task.description, ...actions]
+            .find(value =>
+                typeof value === "string" &&
+                value.trim() &&
+                normalizeText(value) !== normalizeText(task.title)
+            );
+
         setText(
             "planner-next-description",
-            actions[0] ||
-            task.description ||
-            "This is your highest-ranked actionable obligation."
+            description || (
+                hasInheritedPriority(task)
+                    ? "Complete this prerequisite to help move dependent obligations forward."
+                    : "This is your highest-ranked actionable obligation."
+            )
         );
 
         const priority =
@@ -112,7 +168,10 @@
         meta.innerHTML = [
             tag("Ready to act", "ready"),
             tag(formatLabel(task.urgency), task.urgency),
-            tag(`${formatLabel(priority)} priority`, priority)
+            tag(`${formatLabel(priority)} priority`, priority),
+            hasInheritedPriority(task)
+                ? tag("Dependency priority", "ready")
+                : ""
         ].join("");
 
         const unlocks = plan.blocked.filter(item =>
@@ -127,7 +186,7 @@
         if (unlocks.length) {
             explanation.push(
                 `Completing this resolves a prerequisite for ` +
-                `${unlocks.length} other obligation(s).`
+                `${unlocks.length} other ${unlocks.length === 1 ? "obligation" : "obligations"}.`
             );
         }
 
@@ -158,10 +217,7 @@
             const priority =
                 task.effective_priority || task.priority;
 
-            const deadline =
-                task.deadline ||
-                task.deadline_text ||
-                "No deadline";
+            const deadline = formatDeadline(task);
 
             return `
                 <article class="planner-step">
@@ -186,6 +242,9 @@
                                 `${formatLabel(priority)} priority`,
                                 priority
                             )}
+                            ${hasInheritedPriority(task)
+                                ? tag("Dependency priority", "ready")
+                                : ""}
                         </div>
 
                         <p>
@@ -251,7 +310,12 @@
             "planner-blocked",
             "planner-total",
             "planner-unresolved"
-        ].forEach(id => setText(id, "—"));
+         ].forEach(id => {
+            setText(id, "—");
+            byId(id).closest(".stat-card")?.classList.remove(
+                "attention", "planner-clear"
+            );
+        });
 
         setText(
             "planner-next-title",

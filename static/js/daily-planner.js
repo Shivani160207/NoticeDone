@@ -32,6 +32,28 @@
             .replace(/^./, character => character.toUpperCase());
     }
 
+    function planningLabel(task) {
+        const original = task.urgency === "no_deadline"
+            ? "No deadline specified"
+            : formatLabel(task.urgency);
+
+        const urgent = ["overdue", "due_today", "due_soon"];
+
+        if (
+            Array.isArray(task.priority_inherited_from) &&
+            task.priority_inherited_from.length > 0
+        ) {
+            if (urgent.includes(task.planning_urgency) &&
+                !urgent.includes(task.urgency)) {
+                return original + " · Supports an urgent obligation";
+            }
+
+            return original + " · Dependency priority";
+        }
+
+        return original;
+    }
+
     function element(tag, className, text) {
         const node = document.createElement(tag);
 
@@ -106,7 +128,7 @@
 
             info.append(
                 element("strong", "", task.title || "Untitled obligation"),
-                element("p", "", formatLabel(task.urgency))
+                element("p", "", planningLabel(task))
             );
 
             const label = element("label", "daily-estimate-input");
@@ -153,7 +175,7 @@
             const meta = element("div", "daily-task-meta");
 
             meta.append(
-                element("span", "", formatLabel(task.urgency))
+                element("span", "", planningLabel(task))
             );
 
             if (Number.isInteger(task.estimated_minutes)) {
@@ -216,7 +238,7 @@
         renderTaskList(
             "daily-focus-list",
             result.focusToday,
-            "No tasks allocated yet. Add estimates or adjust your time."
+            "Nothing scheduled yet. Add task estimates or adjust your available time."
         );
 
         renderTaskList(
