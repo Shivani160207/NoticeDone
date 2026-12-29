@@ -1,0 +1,289 @@
+(function (root) {
+    "use strict";
+
+    const urgencyRank = {
+        overdue: 5,
+        due_today: 4,
+        due_soon: 3,
+        upcoming: 2,
+        no_deadline: 1
+    };
+
+    const priorityRank = {
+        high: 3,
+        medium: 2,
+        low: 1
+    };
+
+    const normalize = value =>
+        String(value ?? "")
+            .normalize("NFKC")
+            .trim()
+            .replace(/\s+/g, " ")
+            .toLowerCase();
+
+    function compareTasks(a, b) {
+        return (
+            (urgencyRank[b.urgency] || 0) -
+            (urgencyRank[a.urgency] || 0) ||
+
+            (priorityRank[b.effective_priority || b.priority] || 0) -
+            (priorityRank[a.effective_priority || a.priority] || 0) ||
+
+            (Number.isFinite(a.days_remaining)
+                ? a.days_remaining : Infinity) -
+            (Number.isFinite(b.days_remaining)
+                ? b.days_remaining : Infinity) ||
+
+            Number(b.status === "in_progress") -
+            Number(a.status === "in_progress") ||
+
+            String(a.obligation_id).localeCompare(
+                String(b.obligation_id)
+            )
+        );
+    }
+
+    function explain(task) {
+        const reasons = [];
+
+        const urgencyReasons = {
+            overdue: "The deadline has already passed.",
+            due_today: "This obligation is due today.",
+            due_soon: "The deadline is approaching.",
+            upcoming: "This obligation has an upcoming deadline.",
+            no_deadline: "No specific deadline is recorded."
+        };
+
+        reasons.push(
+            urgencyReasons[task.urgency] ||
+            "Deadline urgency is unavailable."
+        );
+
+        const priority =
+            task.effective_priority || task.priority;
+
+        if (priority === "high") {
+            reasons.push("This is a high-priority obligation.");
+        }
+
+        if (task.status === "in_progress") {
+            reasons.push("Work has already started.");
+        }
+
+        return reasons;
+    }
+
+    function buildPlan(records) {
+        if (!Array.isArray(records)) {
+            throw new TypeError("Obligations must be an array.");
+        }
+
+        const accepted = records.filter(task =>
+            task &&
+            task.review_status === "accepted" &&
+            task.obligation_id
+        );
+
+        const byId = new Map(
+            accepted.map(task => [task.obligation_id, task])
+        );
+
+        const active = accepted.filter(task =>
+            ["pending", "in_progress"].includes(task.status)
+        );
+
+        const edges = new Map();
+        const issues = new Map();
+
+        function addIssue(id, message) {
+            if (!issues.has(id)) issues.set(id, []);
+            issues.get(id).push(message);
+        }
+
+        for (const task of active) {
+            const id = task.obligation_id;
+            const resolved = [];
+
+            const dependencies = Array.isArray(task.dependencies)
+                ? task.dependencies : [];
+
+            for (const dependency of dependencies) {
+                if (typeof dependency !== "string" ||
+                    !dependency.trim()) {
+                    addIssue(id, "Invalid dependency reference.");
+                    continue;
+                }
+
+                let matches;
+
+                if (byId.has(dependency)) {
+                    matches = [byId.get(dependency)];
+                } else {
+                    matches = accepted.filter(candidate =>
+                        candidate.document_id === task.document_id &&
+                        normalize(candidate.title) ===
+                            normalize(dependency)
+                    );
+                }
+
+                if (matches.length !== 1) {
+                    addIssue(
+                        id,
+                        matches.length
+                            ? `Ambiguous prerequisite: ${dependency}`
+                            : `Unresolved prerequisite: ${dependency}`
+                    );
+                    continue;
+                }
+
+                const prerequisite = matches[0];
+
+                if (prerequisite.status === "completed") {
+                    continue;
+                }
+
+                if (!["pending", "in_progress"].includes(
+                    prerequisite.status
+                )) {
+                    addIssue(
+                        id,
+                        `Unavailable prerequisite: ${prerequisite.title}`
+                    );
+                    continue;
+                }
+
+                resolved.push(prerequisite.obligation_id);
+            }
+
+            edges.set(id, [...new Set(resolved)]);
+        }
+
+        // Detect circular dependencies.
+        const visiting = new Set();
+        const visited = new Set();
+        const stack = [];
+
+        function visit(id) {
+            if (visiting.has(id)) {
+                const start = stack.indexOf(id);
+
+                for (const member of stack.slice(start)) {
+                    addIssue(member, "Circular dependency detected.");
+                }
+
+                return;
+            }
+
+            if (visited.has(id)) return;
+
+            visiting.add(id);
+            stack.push(id);
+
+            for (const dependency of edges.get(id) || []) {
+                visit(dependency);
+            }
+
+            stack.pop();
+            visiting.delete(id);
+            visited.add(id);
+        }
+
+        active.forEach(task => visit(task.obligation_id));
+
+        const ready = [];
+        const blocked = [];
+
+        for (const task of active) {
+            const id = task.obligation_id;
+            const prerequisites = edges.get(id) || [];
+
+            const reasons = [
+                ...new Set(issues.get(id) || []),
+                ...prerequisites.map(dependency =>
+                    `Waiting for: ${byId.get(dependency).title}`
+                )
+            ];
+
+            const entry = {
+                ...task,
+                prerequisite_ids: prerequisites,
+                reasons: reasons.length ? reasons : explain(task)
+            };
+
+            if (reasons.length) {
+                blocked.push(entry);
+            } else {
+                ready.push(entry);
+            }
+        }
+
+        ready.sort(compareTasks);
+        blocked.sort(compareTasks);
+
+        // Build a proposed sequence without changing task status.
+        const remaining = new Map(
+            active.map(task => [task.obligation_id, task])
+        );
+
+        const scheduled = new Set();
+        const sequence = [];
+
+        while (remaining.size) {
+            const candidates = [...remaining.values()]
+                .filter(task =>
+                    !issues.has(task.obligation_id) &&
+                    (edges.get(task.obligation_id) || [])
+                        .every(id => scheduled.has(id))
+                )
+                .sort(compareTasks);
+
+            if (!candidates.length) break;
+
+            const next = candidates[0];
+
+            sequence.push({
+                ...next,
+                position: sequence.length + 1,
+                reasons: explain(next),
+                prerequisite_ids:
+                    edges.get(next.obligation_id) || []
+            });
+
+            scheduled.add(next.obligation_id);
+            remaining.delete(next.obligation_id);
+        }
+
+        return {
+            recommended: ready[0] || null,
+            ready,
+            blocked,
+            sequence,
+            unscheduled: [...remaining.values()],
+            summary: {
+                accepted: accepted.length,
+                active: active.length,
+                ready: ready.length,
+                blocked: blocked.length,
+                completed: accepted.filter(
+                    task => task.status === "completed"
+                ).length,
+                cancelled: accepted.filter(
+                    task => task.status === "cancelled"
+                ).length
+            }
+        };
+    }
+
+    const engine = Object.freeze({
+        buildPlan,
+        compareTasks
+    });
+
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = engine;
+    } else {
+        root.NoticeDonePlanner = engine;
+    }
+
+})(typeof globalThis !== "undefined" ? globalThis : this);
