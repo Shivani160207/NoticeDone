@@ -1,6 +1,6 @@
 
 import os
-
+from backend.routes.voice_routes import voice_bp
 from flask import Flask, jsonify, render_template
 
 from config import Config
@@ -32,6 +32,7 @@ def create_app():
 
     # Register backend API routes.
     app.register_blueprint(document_bp)
+    app.register_blueprint(voice_bp)
 
     # Frontend dashboard.
     @app.route("/")

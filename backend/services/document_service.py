@@ -98,15 +98,18 @@ class DocumentService:
 
             zip_bytes = response.read()
 
-        # Step 4: Read Markdown from ZIP
+        # Step 4: Read all Markdown files from ZIP
 
         with zipfile.ZipFile(
             io.BytesIO(zip_bytes)
         ) as archive:
 
             markdown_files = [
-                name for name in archive.namelist()
-                if name.lower().endswith(".md")
+                info for info in archive.infolist()
+                if (
+                    not info.is_dir()
+                    and info.filename.lower().endswith(".md")
+                )
             ]
 
             if not markdown_files:
@@ -114,10 +117,26 @@ class DocumentService:
                     "No Markdown output found"
                 )
 
-            extracted_text = archive.read(
-                markdown_files[0]
-            ).decode("utf-8")
+            extracted_sections = []
 
+            for info in markdown_files:
+                content = archive.read(info.filename).decode(
+                    "utf-8",
+                    errors="replace"
+                ).strip()
+
+                if content:
+                    extracted_sections.append(
+                        f"\n\n--- Extracted section: "
+                        f"{info.filename} ---\n\n{content}"
+                    )
+
+            if not extracted_sections:
+                raise RuntimeError(
+                    "Markdown files were found, but all were empty"
+                )
+
+            extracted_text = "".join(extracted_sections)
         return {
             "job_id": job.job_id,
             "status": status.status,

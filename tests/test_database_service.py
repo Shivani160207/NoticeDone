@@ -358,6 +358,76 @@ class TestDatabaseService(unittest.TestCase):
 
         self.assertFalse(deleted)
 
+    def test_retry_does_not_overwrite_existing_obligation(self):
+        obligation_id = "retry-protection-test"
+
+        self.database.save_obligations(
+            self.document_id,
+            [{
+                "obligation_id": obligation_id,
+                "title": "Submit application",
+                "priority": "high"
+            }]
+        )
+
+        self.database.update_review_status(
+            obligation_id, "accepted"
+        )
+        self.database.update_obligation_status(
+            obligation_id, "completed"
+        )
+
+        # Simulate a retry attempting to save the same obligation.
+        self.database.save_obligations(
+            self.document_id,
+            [{
+                "obligation_id": obligation_id,
+                "title": "Changed by retry",
+                "priority": "low"
+            }]
+        )
+
+        saved = self.database.get_obligation(obligation_id)
+
+        self.assertEqual(saved["title"], "Submit application")
+        self.assertEqual(saved["review_status"], "accepted")
+        self.assertEqual(saved["status"], "completed")
+    def test_retry_does_not_overwrite_existing_obligation(self):
+        obligation_id = "retry-protection-test"
+
+        self.database.save_obligations(
+            self.document_id,
+            [{
+                "obligation_id": obligation_id,
+                "title": "Submit application",
+                "priority": "high"
+            }]
+        )
+
+        self.database.update_review_status(
+            obligation_id, "accepted"
+        )
+        self.database.update_obligation_status(
+            obligation_id, "completed"
+        )
+
+        # A duplicate ID must be rejected, not replaced.
+        with self.assertRaises(Exception):
+            self.database.save_obligations(
+                self.document_id,
+                [{
+                    "obligation_id": obligation_id,
+                    "title": "Changed by retry",
+                    "priority": "low"
+                }]
+            )
+
+        saved = self.database.get_obligation(obligation_id)
+
+        self.assertEqual(saved["title"], "Submit application")
+        self.assertEqual(saved["review_status"], "accepted")
+        self.assertEqual(saved["status"], "completed")
+
 
 if __name__ == "__main__":
     unittest.main()

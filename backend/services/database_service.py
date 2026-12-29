@@ -236,7 +236,7 @@ class DatabaseService:
                 )
 
                 connection.execute("""
-                    INSERT OR REPLACE INTO obligations (
+                    INSERT INTO obligations (
                         obligation_id,
                         document_id,
                         title,
