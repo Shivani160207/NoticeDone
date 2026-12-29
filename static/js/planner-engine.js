@@ -77,7 +77,7 @@
 
         for (const dependent of task.priority_inherited_from || []) {
             reasons.push(
-                `Prioritized because it unlocks: ${dependent.title}.`
+                `Prioritized because it supports completion of: ${dependent.title}.`
             );
         }
 
@@ -90,10 +90,40 @@
         }
 
         const accepted = records.filter(task =>
-            task &&
-            task.review_status === "accepted" &&
-            task.obligation_id
+            task && task.review_status === "accepted"
         );
+
+        const seenIds = new Set();
+        const validStatuses = new Set([
+            "pending",
+            "in_progress",
+            "completed",
+            "cancelled"
+        ]);
+
+        for (const task of accepted) {
+            const id = task.obligation_id;
+
+            if (typeof id !== "string" || !id.trim()) {
+                throw new TypeError(
+                    "Accepted obligation has an invalid ID."
+                );
+            }
+
+            if (seenIds.has(id)) {
+                throw new TypeError(
+                    "Duplicate obligation ID detected."
+                );
+            }
+
+            seenIds.add(id);
+
+            if (!validStatuses.has(task.status)) {
+                throw new TypeError(
+                    "Accepted obligation has an unsupported status."
+                );
+            }
+        }
 
         const byId = new Map(
             accepted.map(task => [task.obligation_id, task])
@@ -115,8 +145,13 @@
             const id = task.obligation_id;
             const resolved = [];
 
-            const dependencies = Array.isArray(task.dependencies)
-                ? task.dependencies : [];
+            if (!Array.isArray(task.dependencies)) {
+                addIssue(id, "Invalid dependency list.");
+                edges.set(id, []);
+                continue;
+            }
+
+            const dependencies = task.dependencies;
 
             for (const dependency of dependencies) {
                 if (typeof dependency !== "string" ||

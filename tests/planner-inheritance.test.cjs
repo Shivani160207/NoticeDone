@@ -140,7 +140,7 @@ test("Inherited recommendation includes an explanation", () => {
 
     assert.ok(
         plan.recommended.reasons.some(
-            reason => reason.includes("unlocks: application")
+            reason => reason.includes("supports completion of: application")
         )
     );
 });
