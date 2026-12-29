@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Intelligence Graph | NoticeDone{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/graph.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="graph-page">
+
+    <header class="graph-heading">
+        <div>
+            <p class="graph-eyebrow">OBLIGATION INTELLIGENCE</p>
+            <h1>See how everything connects.</h1>
+            <p class="graph-subtitle">
+                Every notice. Every obligation. Every connection.
+            </p>
+        </div>
+
+        <a href="/planner" class="graph-link">
+            <i data-lucide="calendar-days"></i>
+            Smart planner
+        </a>
+    </header>
+
+    <section class="graph-stats"
+             aria-label="Graph summary">
+
+        <article class="graph-stat">
+            <span>Source documents</span>
+            <strong id="graph-documents">—</strong>
+            <small>Where your obligations begin</small>
+        </article>
+
+        <article class="graph-stat">
+            <span>Obligations</span>
+            <strong id="graph-obligations">—</strong>
+            <small>Accepted requirements</small>
+        </article>
+
+        <article class="graph-stat">
+            <span>Dependencies</span>
+            <strong id="graph-dependencies">—</strong>
+            <small>Connections between tasks</small>
+        </article>
+
+        <article class="graph-stat">
+            <span>Blocked obligations</span>
+            <strong id="graph-blocked">—</strong>
+            <small>Waiting for prerequisites</small>
+        </article>
+
+    </section>
+
+    <div id="graph-feedback"
+         class="graph-feedback"
+         role="status"
+         aria-live="polite">
+        Graph visualization is being prepared.
+    </div>
+
+    <section class="graph-workspace">
+
+        <article class="graph-panel graph-main">
+
+            <header class="graph-panel-header">
+                <div>
+                    <h2>Your obligation network</h2>
+                    <p>Explore the relationships behind your tasks.</p>
+                </div>
+
+                <button id="graph-refresh"
+                        class="graph-button"
+                        type="button"
+                        disabled>
+                    <i data-lucide="refresh-cw"></i>
+                    Refresh
+                </button>
+            </header>
+
+            <div class="graph-filters"
+                 aria-label="Filter obligations">
+
+                <button type="button"
+                        data-filter="all"
+                        aria-pressed="true"
+                        disabled>All obligations</button>
+
+                <button type="button"
+                        data-filter="urgent"
+                        aria-pressed="false"
+                        disabled>Urgent</button>
+
+                <button type="button"
+                        data-filter="blocked"
+                        aria-pressed="false"
+                        disabled>Blocked</button>
+
+                <button type="button"
+                        data-filter="completed"
+                        aria-pressed="false"
+                        disabled>Completed</button>
+
+            </div>
+
+            <div class="graph-canvas"
+                 id="graph-canvas">
+
+                <div id="graph-empty"
+                     class="graph-empty">
+                    <i data-lucide="network"></i>
+                    <h3>Your connections will appear here.</h3>
+                    <p>
+                        Explore how documents, obligations
+                        and prerequisites relate to one another.
+                    </p>
+                </div>
+
+                <svg id="graph-svg"
+                     xmlns="http://www.w3.org/2000/svg"
+                     aria-label="Obligation relationship graph"
+                     hidden>
+                    <g id="graph-viewport"></g>
+                </svg>
+
+            </div>
+
+            <div class="graph-toolbar">
+
+                <p class="graph-navigation-hint">
+                    Drag to move · Shift + scroll to zoom
+                </p>
+
+                <div class="graph-controls"
+                     aria-label="Graph view controls">
+
+                    <span id="graph-zoom-level"
+                          class="graph-zoom-level"
+                          aria-live="polite">100%</span>
+
+                    <button id="graph-zoom-out"
+                            type="button"
+                            aria-label="Zoom out"
+                            title="Zoom out"
+                            disabled>
+                        <i data-lucide="minus"></i>
+                    </button>
+
+                    <button id="graph-zoom-in"
+                            type="button"
+                            aria-label="Zoom in"
+                            title="Zoom in"
+                            disabled>
+                        <i data-lucide="plus"></i>
+                    </button>
+
+                    <button id="graph-fit"
+                            type="button"
+                            aria-label="Fit graph to view"
+                            title="Fit graph to view"
+                            disabled>
+                        <i data-lucide="maximize"></i>
+                    </button>
+
+                    <button id="graph-reset"
+                            type="button"
+                            aria-label="Reset graph view"
+                            title="Reset graph view"
+                            disabled>
+                        <i data-lucide="rotate-ccw"></i>
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="graph-legend"
+                 aria-label="Relationship legend">
+
+                <span>
+                    <i class="graph-line source"></i>
+                    Source
+                </span>
+
+                <span>
+                    <i class="graph-line pending"></i>
+                    Pending dependency
+                </span>
+
+                <span>
+                    <i class="graph-line satisfied"></i>
+                    Satisfied
+                </span>
+
+                <span>
+                    <i class="graph-line unavailable"></i>
+                    Unavailable
+                </span>
+
+                <span>
+                    <i class="graph-line unresolved"></i>
+                    Unresolved
+                </span>
+
+            </div>
+
+        </article>
+
+        <aside class="graph-panel graph-details">
+
+            <p class="graph-eyebrow">NODE DETAILS</p>
+            <h2>Understand the connection.</h2>
+
+            <div id="graph-node-details"
+                 aria-live="polite">
+
+                <div class="graph-detail-empty">
+                    <i data-lucide="mouse-pointer-2"></i>
+                    <h3>Select a node</h3>
+                    <p>
+                        View its status, source document,
+                        prerequisites and supporting evidence.
+                    </p>
+                </div>
+
+            </div>
+
+        </aside>
+
+    </section>
+
+    <section class="graph-panel graph-list-panel">
+        <h2>Relationship overview</h2>
+        <p>
+            A readable alternative to the visual network.
+        </p>
+
+        <div id="graph-relationship-list">
+            <p class="graph-muted">
+                Relationships will appear when the graph is loaded.
+            </p>
+        </div>
+    </section>
+
+</section>
+
+<script defer src="{{ url_for('static', filename='js/planner-engine.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/graph-engine.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/graph-renderer.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/graph-navigation.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/graph.js') }}"></script>
+
+{% endblock %}

@@ -32,9 +32,9 @@
             <a href="/obligations" class="{{ 'active' if request.path == '/obligations' else '' }}">
                 <i data-lucide="list-checks"></i> My obligations
             </a>
-            <button data-module="Intelligence graph">
+            <a href="/graph" class="{{ 'active' if request.path == '/graph' else '' }}">
                 <i data-lucide="network"></i> Intelligence graph
-            </button>
+            </a>
             <a href="/planner" class="{{ 'active' if request.path == '/planner' else '' }}">
                 <i data-lucide="calendar-days"></i> Smart planner
             </a>

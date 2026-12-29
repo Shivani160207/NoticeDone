@@ -53,6 +53,11 @@ def create_app():
     def planner():
         return render_template("planner.html")
 
+    # Obligation Intelligence Graph workspace.
+    @app.route("/graph")
+    def intelligence_graph():
+        return render_template("graph.html")
+
     # Backend application information.
     @app.route("/api")
     def home():
