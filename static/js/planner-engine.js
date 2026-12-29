@@ -22,6 +22,34 @@
             .replace(/\s+/g, " ")
             .toLowerCase();
 
+    function resolveDependency(task, dependency, accepted, byId) {
+        if (typeof dependency !== "string" || !dependency.trim()) {
+            return {
+                state: "invalid",
+                prerequisite: null
+            };
+        }
+
+        const matches = byId.has(dependency)
+            ? [byId.get(dependency)]
+            : accepted.filter(candidate =>
+                candidate.document_id === task.document_id &&
+                normalize(candidate.title) === normalize(dependency)
+            );
+
+        if (matches.length !== 1) {
+            return {
+                state: matches.length ? "ambiguous" : "missing",
+                prerequisite: null
+            };
+        }
+
+        return {
+            state: "resolved",
+            prerequisite: matches[0]
+        };
+    }
+
     function planningDays(task) {
         const days = task.planning_days_remaining ??
             task.days_remaining;
@@ -154,35 +182,26 @@
             const dependencies = task.dependencies;
 
             for (const dependency of dependencies) {
-                if (typeof dependency !== "string" ||
-                    !dependency.trim()) {
+                const resolution = resolveDependency(
+                    task, dependency, accepted, byId
+                );
+
+                if (resolution.state === "invalid") {
                     addIssue(id, "Invalid dependency reference.");
                     continue;
                 }
 
-                let matches;
-
-                if (byId.has(dependency)) {
-                    matches = [byId.get(dependency)];
-                } else {
-                    matches = accepted.filter(candidate =>
-                        candidate.document_id === task.document_id &&
-                        normalize(candidate.title) ===
-                            normalize(dependency)
-                    );
-                }
-
-                if (matches.length !== 1) {
+                if (resolution.state !== "resolved") {
                     addIssue(
                         id,
-                        matches.length
+                        resolution.state === "ambiguous"
                             ? `Ambiguous prerequisite: ${dependency}`
                             : `Unresolved prerequisite: ${dependency}`
                     );
                     continue;
                 }
 
-                const prerequisite = matches[0];
+                const prerequisite = resolution.prerequisite;
 
                 if (prerequisite.status === "completed") {
                     continue;
@@ -428,7 +447,8 @@
 
     const engine = Object.freeze({
         buildPlan,
-        compareTasks
+        compareTasks,
+        resolveDependency
     });
 
     if (typeof module !== "undefined" && module.exports) {
