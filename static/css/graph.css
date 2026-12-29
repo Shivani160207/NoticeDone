@@ -455,3 +455,68 @@
     background: #edf3e9;
     border-color: #819d8a;
 }
+
+
+/* Interactive node details and filters */
+
+#graph-svg .graph-node {
+    cursor: pointer;
+    transition: opacity .18s ease;
+}
+
+.graph-node:hover > rect,
+.graph-node:focus-visible > rect,
+.graph-node.is-selected > rect {
+    stroke: #234b3c;
+    stroke-width: 4;
+}
+
+.graph-node.is-dimmed,
+.graph-edge.is-dimmed {
+    opacity: .22;
+}
+
+.graph-edge.is-highlighted {
+    stroke-width: 3;
+}
+
+.graph-filters button:not(:disabled) {
+    cursor: pointer;
+}
+
+.graph-selected-title {
+    color: var(--graph-green);
+    font-size: 19px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    margin: 18px 0;
+}
+
+.graph-detail-field {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--graph-border);
+    overflow-wrap: anywhere;
+}
+
+.graph-detail-field h4 {
+    margin: 0 0 5px;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--graph-muted);
+    letter-spacing: .5px;
+}
+
+.graph-detail-field p {
+    white-space: pre-wrap;
+    color: var(--graph-green);
+}
+
+#graph-svg {
+    height: clamp(420px, 65vh, 680px);
+}
+
+@media (max-width: 700px) {
+    #graph-svg {
+        height: 460px;
+    }
+}

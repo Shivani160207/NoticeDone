@@ -185,6 +185,10 @@
         const group = svgElement("g", {
             class: "graph-node",
             "data-node-id": node.id,
+            role: "button",
+            tabindex: 0,
+            "aria-label": node.label,
+            "aria-pressed": "false",
             transform: `translate(${position.x},${position.y})`
         });
 
@@ -292,6 +296,8 @@
 
         return svgElement("path", {
             class: "graph-edge",
+            "data-source": edge.source,
+            "data-target": edge.target,
             d: path,
             fill: "none",
             stroke: style.color,
